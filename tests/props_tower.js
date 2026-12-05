@@ -3,6 +3,9 @@
 // 캣타워는 {x:0,z:-1.0}, 차는 구석(-2.5,0.9)에 고정해 접근점이 막히지 않게 한다. 고양이는 직접 update(1/20초)로 돌려 프레임마다 잰다.
 const { launch, open, run } = require('./lib/common');
 const Q = '?admin&props=1&still=2&pr=0.3&shells=2&hour=13#28';
+// 0번 불일치 진단(M25-6e): 첫 다른 항목 [key,slot,t0,t1,S,U,seed] 두 폭 값과 측정 시각(페이지 적재 후 ms), 200자 안
+const schedDiff = (A, B) => { const a = JSON.parse(A.s), c = JSON.parse(B.s); let i = 0; while (i < Math.max(a.length, c.length) && JSON.stringify(a[i]) === JSON.stringify(c[i])) i++;
+  return ('불일치 i' + i + ' 1280' + JSON.stringify(a[i] || null) + '@' + A.ms + 'ms / 390' + JSON.stringify(c[i] || null) + '@' + B.ms + 'ms').slice(0, 200); };
 run('props_tower (캣타워 TC1~TC5·T1~T8·기기 폭 일정)', async () => {
   const b = await launch(); const errs = []; const out0 = [];
   // 0) 같은 지역·시각에 1280·390 폭의 고양이 일정이 같은가: 배치 상한(모바일 3개)이 일정에 새면 안 된다 (D-19)
@@ -17,11 +20,11 @@ run('props_tower (캣타워 TC1~TC5·T1~T8·기기 폭 일정)', async () => {
       for (const mode of ['natural', 'forced']) sched[w][hh + mode] = await p0.evaluate((mode) => { const app = window.__app, X = window.__props;
         app.propsSet(true, mode === 'forced' ? { x: -2.5, z: 0.9, dir: 1, tower: { x: 0, z: -1.0 } } : undefined); X.Clock.cache.clear();
         const t0 = Date.UTC(2026, 9, 10, 0, 0), L = X.Clock.between(app.mascot.cat, t0, t0 + 86400000);
-        return { kinds: X.PROPS.layout.map((q) => q.kind).join(','), n: L.length, s: JSON.stringify(L.map((e) => [e.key, e.slot, e.t0, e.t1, e.S, e.U, e.seed])) }; }, mode);
+        return { kinds: X.PROPS.layout.map((q) => q.kind).join(','), n: L.length, ms: Math.round(performance.now()), s: JSON.stringify(L.map((e) => [e.key, e.slot, e.t0, e.t1, e.S, e.U, e.seed])) }; }, mode);
     }
     await p0.close();
   }
-  for (const k of Object.keys(sched[1280])) { const A = sched[1280][k], B = sched[390][k]; out0.push(['0 일정 일치 #' + k + ' (1280 [' + A.kinds + '] n' + A.n + ' / 390 [' + B.kinds + '] n' + B.n + ')', A.s === B.s, A.s === B.s ? '' : '불일치']); }
+  for (const k of Object.keys(sched[1280])) { const A = sched[1280][k], B = sched[390][k]; out0.push(['0 일정 일치 #' + k + ' (1280 [' + A.kinds + '] n' + A.n + ' / 390 [' + B.kinds + '] n' + B.n + ')', A.s === B.s, A.s === B.s ? '' : schedDiff(A, B)]); }
   const p = await open(b, Q, { width: 390, height: 800, errs, settle: 2000 });
   const R = await p.evaluate(() => {
     const app = window.__app, X = window.__props, out = [], ok = (n, c, d) => out.push([n, !!c, d === undefined ? '' : String(d)]);

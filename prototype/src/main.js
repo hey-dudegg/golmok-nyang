@@ -280,6 +280,7 @@ class App {
     this.world.camPos.copy(this.s.camera.position);
     if (this.enc) this.enc.step(dt * (this.speed || 1)); // 만남 단계표를 먼저 흘려 두 마리가 같은 단계를 보게 한다
     for (const a of this.agents.slice()) if (!a.hidden) a.update(dt * (this.speed || 1));
+    this.s.critters.tick(this.agents, dt);
     if (now - (this.tripAt || 0) > 250) { this.tripAt = now; this.tripTick(Date.now()); } // 실제 시계 기준 0.25초마다
     this.visitFrame(dt);
     // 카메라

@@ -8,13 +8,14 @@
 //   --seed N: Math.random·Date.now(고정 2026-06-15 13시) 와 마스코트 행동 추첨(a.r, 상자 뛰쳐나오기 bolt 확률 포함)을 시드 고정 -> 같은 인자면 같은 결과(M24-1). 앱 코드는 안 건드림.
 //   --measure: 컷마다 minPart·위치·높이 + 매 프레임 root 이동 거리 최대값·시각(maxStep, 순간이동 판정 기준 0.04m)과 실제 배치된 소품 좌표(layout)를 기록.
 //   --measure 추가 줄(M24-4b): 발끝(뒷발·앞발) 세계 높이, 발끝–귀 뿌리 거리(L/R), 정지 중 extra(바닥 보정으로 뜬 높이), 앞발 끝–소품 면 거리(벽·상자, 관통 음수)·소품 대비 높이, 전환 중 extra 최대·앞발 최저 y.
-//   --props wall@x,z · crate@x,z · tower@x,z 는 force 로 앱 배치에 그대로 반영된다(layout 줄로 확인, M24-1).
+//   --measure 추가 줄(M25-5d): `행동 단계`(a.steps 가 줄 때마다 시작 t:번호:자세/walk/jump, 행동 끝 t), `걷기 프레임이동 max(점프 구간 제외)`, `critter`(낙엽·나비 x·y·z 범위, BOUNDS 밖 프레임 수, 고양이 최소 수평 거리). 측정은 마지막 --at 까지(leafChase·butterflyLeap 은 --at 을 길게, 예 0,10,20).
+//   --props wall@x,z · crate@x,z · tower@x,z · chair@x,z · pot@x,z(M25-4d, 의자·화분 중 하나만) 는 force 로 앱 배치에 그대로 반영된다(layout 줄로 확인, M24-1).
 // 모듈: const { shootAction } = require('./shoot_action'); await shootAction({ action, at:[..], view, ... });
 const path = require('path'), os = require('os'), fs = require('fs');
 const ROOT = path.resolve(__dirname, '..', '..');
 const VIEWS = { side: [0, 3], front: [90, 3], back: [-90, 3], top: [0, 80], '3q': [45, 20] };
 // 소품이 있어야 의미 있는 행동(없으면 앱이 벽 쪽 대체 동작을 해서 오판 위험, AD2)
-const NEEDS = { cheekRub: 'car', sniffProp: 'car', underHide: 'car', fleeHide: 'car', crateNap: 'crate', giftPeek: 'gift', headBump: 'car', giftSniff: 'gift', scratch: 'wall' }; // headBump 는 물건 모서리(차), giftSniff 는 선물 상자. 도구는 상자를 따로 못 놓고 --props gift@x,z 로만 받는다
+const NEEDS = { cheekRub: 'car', sniffProp: 'car', underHide: 'car', fleeHide: 'car', crateNap: 'crate', giftPeek: 'gift', headBump: 'car', giftSniff: 'gift', scratch: 'wall', perchSit: 'chair' }; // headBump 는 물건 모서리(차), giftSniff 는 선물 상자. 도구는 상자를 따로 못 놓고 --props gift@x,z 로만 받는다
 const num = (s) => String(s).split(',').map(Number);
 
 async function shootAction(o) {
@@ -39,15 +40,15 @@ async function shootAction(o) {
     const r0 = await p.evaluate(async (action, props, cat, kitten, you, skipwalk, poses, other, bolt, seed) => {
       const app = window.__app, X = window.__props;
       let mk = null; if (seed !== null) { const U = await import('./src/core/util.js'); mk = () => U.makeRng('shoot:' + seed); const m = mk(); Math.random = () => m(); const D0 = new Date(2026, 5, 15, 13, 0, 0).getTime(); Date.now = () => D0; }
-      for (const pr of props) if (!['car', 'gift', 'crate', 'wall', 'tower'].includes(pr.kind)) return { err: '소품 종류는 car·gift·crate·wall·tower 만 배치 가능: ' + pr.kind };
-      const car = props.find((q) => q.kind === 'car'), cr = props.find((q) => q.kind === 'crate'), gf = props.find((q) => q.kind === 'gift'), wl = props.find((q) => q.kind === 'wall'), tw = props.find((q) => q.kind === 'tower');
-      const force = { x: car ? car.x : 0, z: car ? car.z : -1.1, dir: 1 }; if (cr) force.crate = { x: cr.x, z: cr.z }; if (wl) force.wall = { x: wl.x, z: wl.z }; if (tw) force.tower = { x: tw.x, z: tw.z }; X.HOP.bolt = bolt; // wall=낮은 담, tower=캣타워, bolt=상자 뛰쳐나오기 고정(null=확률)
+      for (const pr of props) if (!['car', 'gift', 'crate', 'wall', 'tower', 'chair', 'pot'].includes(pr.kind)) return { err: '소품 종류는 car·gift·crate·wall·tower·chair·pot 만 배치 가능: ' + pr.kind };
+      const car = props.find((q) => q.kind === 'car'), cr = props.find((q) => q.kind === 'crate'), gf = props.find((q) => q.kind === 'gift'), wl = props.find((q) => q.kind === 'wall'), tw = props.find((q) => q.kind === 'tower'), ch = props.find((q) => q.kind === 'chair'), pt = props.find((q) => q.kind === 'pot');
+      const force = { x: car ? car.x : 0, z: car ? car.z : -1.1, dir: 1 }; if (cr) force.crate = { x: cr.x, z: cr.z }; if (wl) force.wall = { x: wl.x, z: wl.z }; if (tw) force.tower = { x: tw.x, z: tw.z }; if (ch) force.chair = { x: ch.x, z: ch.z }; if (pt && !ch) force.pot = { x: pt.x, z: pt.z }; X.HOP.bolt = bolt; // wall=낮은 담, tower=캣타워, bolt=상자 뛰쳐나오기 고정(null=확률)
       window.__G = () => { // 측정 도우미(M24-4b): 발끝·귀·extra·면 거리
         const v = window.__A.v, R = v.rig, d = v.dim, V = R.hips.position, W = (o) => o.getWorldPosition(V.clone());
         const tip = (b, len, z) => (b.updateWorldMatrix(true, false), b).localToWorld(V.clone().set(0, -len, z)), f2 = (n) => +n.toFixed(3);
         const hT = [tip(R.knL, d.hl + 0.002, 0.011), tip(R.knR, d.hl + 0.002, 0.011)], fT = [tip(R.elL, d.ll, 0.008), tip(R.elR, d.ll, 0.008)], eP = [W(R.earL), W(R.earR)];
         const g = { ex: f2((v.hFinal || 0) - (v.hOff || 0)), hy: hT.map((q) => f2(q.y)), fy: fT.map((q) => f2(q.y)), he: [f2(hT[0].distanceTo(eP[0])), f2(hT[1].distanceTo(eP[1]))], fe: [f2(fT[0].distanceTo(eP[0])), f2(fT[1].distanceTo(eP[1]))] };
-        const X = window.__props, o = (X.PROPS.layout || []).find((q) => q.kind === 'lowwall' || q.kind === 'crate');
+        const X = window.__props, o = (X.PROPS.layout || []).find((q) => q.kind === 'lowwall' || q.kind === 'crate' || q.kind === 'chair' || q.kind === 'pot');
         if (o) { const K = X.PROP_KINDS[o.kind]; g.wall = o.kind + ' ' + fT.map((q) => { const lx = Math.abs(q.x - o.x) - K.hx, lz = Math.abs(q.z - o.z) - K.hz; return f2(lx < 0 && lz < 0 ? Math.max(lx, lz) : Math.hypot(Math.max(lx, 0), Math.max(lz, 0))) + '(y' + f2(q.y) + '/h' + f2(K.size.h) + ')'; }).join(' '); } // 회전 0 가정, 면까지 바깥 거리
         return g;
       };
@@ -81,13 +82,25 @@ async function shootAction(o) {
     }, action, props, cat, kitten, you, skipwalk, poses, other, bolt, seed);
     if (r0.err) throw new Error(r0.err);
     await hidePanels(p);
-    if (measure) await p.evaluate(() => { const q = window.__A.v.root.position; window.__M = { p: [q.x, q.y, q.z], f: 0, max: 0, at: 0 }; });
+    if (measure) await p.evaluate(async () => { window.__BX = (await import('./src/core/behavior.js')).BOUNDS; const q = window.__A.v.root.position; window.__M = { p: [q.x, q.y, q.z], f: 0, max: 0, at: 0, maxW: 0, atW: 0, pj: false, st: [], ln: -1, n0: window.__A.steps.length, end: null, c: null };
+      const A0 = window.__A, sp = A0.setPose.bind(A0); A0.setPose = (n, e) => { A0.__pn = n; return sp(n, e); }; // 단계 이름 기록(M25-5d)
+      window.__mk = (a, M, d, BX) => { // 프레임마다: 걷기(점프 구간 제외) max·단계 시작·critter 범위(M25-5d)
+        const jn = !!a.jump || !!a.hop; if (M.f > 2 && !jn && !M.pj && d > M.maxW) { M.maxW = d; M.atW = M.f / 30; } M.pj = jn;
+        const ln = a.steps.length; if (ln !== M.ln) { M.ln = ln; const nm = (a.__pn || '?') + (a.move && !a.arrived ? '/walk' : '') + (jn ? '/jump' : ''), L = M.st[M.st.length - 1]; if (!L || L[1].replace(/^\d+:/, '') !== nm) M.st.push([+(M.f / 30).toFixed(2), (M.n0 - ln) + ':' + nm]); } // 같은 이름 연속은 첫 시작만
+        if (M.end === null && !a.step && !ln && M.f > 1) M.end = +(M.f / 30).toFixed(2);
+        const c = a.critter; if (c && c.x !== undefined) {
+          const r = M.c || (M.c = { kind: c.kind, f: 0, x: [9, -9], y: [9, -9], z: [9, -9], out: 0, dmin: 9, dt: 0 });
+          r.f++; r.x = [Math.min(r.x[0], c.x), Math.max(r.x[1], c.x)]; r.y = [Math.min(r.y[0], c.y), Math.max(r.y[1], c.y)]; r.z = [Math.min(r.z[0], c.z), Math.max(r.z[1], c.z)];
+          if (c.x < BX.x0 || c.x > BX.x1 || c.z < BX.z0 || c.z > BX.z1) r.out++;
+          const dd = Math.hypot(c.x - a.x, c.z - a.z); if (dd < r.dmin) { r.dmin = dd; r.dt = M.f / 30; }
+        }
+      }; });
     const [yaw, pitch] = VIEWS[view]; let t = 0;
     if (poses) lines.push(`${action} 전환 길이 T=${r0.T.toFixed(2)}s 단계=${r0.stages}`);
     for (const tt0 of at) {
       const tt = poses ? +(tt0 * r0.T).toFixed(2) : tt0;
       const m = await p.evaluate((n) => {
-        const a = window.__A, S = window.__S, M = window.__M; for (let i = 0; i < n; i++) { a.update(1 / 30); if (M) { const q = a.v.root.position, d = M.p ? Math.hypot(q.x - M.p[0], q.y - M.p[1], q.z - M.p[2]) : 0; M.p = [q.x, q.y, q.z]; M.f++; if (d > M.max) { M.max = d; M.at = M.f / 30; } } if (S) { const v = a.v, L = v.rig.list; let q = 9; for (let j = 0; j < L.length; j++) q = Math.min(q, v.minPart[j]); const lw = q + (v.hFinal || 0), hw = v.minPart[0] + (v.hFinal || 0); S.lo = Math.min(S.lo, lw); S.hips.push(hw); const G = window.__G(); S.ex = Math.max(S.ex, G.ex); S.fy = Math.min(S.fy, G.fy[0], G.fy[1]); } }
+        const a = window.__A, S = window.__S, M = window.__M; for (let i = 0; i < n; i++) { a.update(1 / 30); if (M) { const q = a.v.root.position, d = M.p ? Math.hypot(q.x - M.p[0], q.y - M.p[1], q.z - M.p[2]) : 0; M.p = [q.x, q.y, q.z]; M.f++; if (d > M.max) { M.max = d; M.at = M.f / 30; } window.__mk(a, M, d, window.__BX); } if (S) { const v = a.v, L = v.rig.list; let q = 9; for (let j = 0; j < L.length; j++) q = Math.min(q, v.minPart[j]); const lw = q + (v.hFinal || 0), hw = v.minPart[0] + (v.hFinal || 0); S.lo = Math.min(S.lo, lw); S.hips.push(hw); const G = window.__G(); S.ex = Math.max(S.ex, G.ex); S.fy = Math.min(S.fy, G.fy[0], G.fy[1]); } }
         const v = a.v, L = v.rig.list; let lo = 9, nm = '';
         L.forEach((q, i) => { if (v.minPart[i] < lo) { lo = v.minPart[i]; nm = q.name; } });
         return { G: window.__G(), lo: +lo.toFixed(3), nm, x: +v.root.position.x.toFixed(2), z: +v.root.position.z.toFixed(2), h: +(v.hFinal || 0).toFixed(3) };
@@ -109,6 +122,12 @@ async function shootAction(o) {
     if (measure) {
       const M = await p.evaluate(() => window.__M), L = await p.evaluate(() => (window.__props.PROPS.layout || []).map((q) => q.kind + '@' + (+q.x).toFixed(2) + ',' + (+q.z).toFixed(2)).join(' '));
       lines.push(`${action} 프레임이동 max=${M.max.toFixed(3)}m t=${M.at.toFixed(2)}s (프레임 ${M.f}, 기준 ≤0.04m)${seed !== null ? ' seed=' + seed : ''}`, `${action} layout ${L}`);
+    }
+    if (measure && !poses) { // M25-5d: critter·단계 시각·점프 뺀 걷기 max
+      const M = await p.evaluate(() => window.__M), c = M.c, r2 = (n) => n.toFixed(2);
+      lines.push(`${action} 행동 단계(시작 t:번호:자세) ${M.st.map((q) => q[0] + 's ' + q[1]).join(' | ')} 끝=${M.end === null ? '측정 구간 밖' : M.end + 's'}`);
+      lines.push(`${action} 걷기 프레임이동 max(점프 구간 제외)=${M.maxW.toFixed(3)}m t=${M.atW.toFixed(2)}s`);
+      if (c) lines.push(`${action} critter ${c.kind} x=${r2(c.x[0])}~${r2(c.x[1])} y=${r2(c.y[0])}~${r2(c.y[1])} z=${r2(c.z[0])}~${r2(c.z[1])} BOUNDS밖=${c.out}프레임 고양이 최소거리=${r2(c.dmin)}m t=${r2(c.dt)}s (프레임 ${c.f})`);
     }
     if (errs.length) lines.push('페이지 오류 ' + errs.length + '건: ' + String(errs[0]).slice(0, 100));
   } finally { await b.close(); if (srv) await srv.close(); }

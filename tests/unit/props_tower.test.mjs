@@ -38,7 +38,7 @@ test('TC6 배치: 200개 코드 겹침 0·접근점 보호·시장 0·골목 차
   assert.ok(n.park > 100 && n.park < 180 && n.alley > 5, JSON.stringify(n)); // 공원 약 70%, 골목 차 없는 장면 중 25%
 });
 test('기존 kind 배치는 캣타워가 있어도 같다(맨 끝에 추가)', () => {
-  for (let i = 0; i < 50; i++) { const lay = layoutFor({ theme: 'park', code: 'tw' + i, obstacles: [] }); const k = lay.findIndex((p) => p.kind === 'tower'); if (k >= 0) assert.equal(k, lay.length - 1); }
+  for (let i = 0; i < 50; i++) { const lay = layoutFor({ theme: 'park', code: 'tw' + i, obstacles: [] }).filter((p) => p.kind !== 'chair' && p.kind !== 'pot'); const k = lay.findIndex((p) => p.kind === 'tower'); if (k >= 0) assert.equal(k, lay.length - 1); }
 });
 test('force: tower 지정은 그 자리, 차 고정 시험은 놓지 않음', () => {
   assert.deepEqual(layoutFor({ theme: 'park', code: 'a', obstacles: [], force: { tower: { x: 1, z: -1 } } }).find((p) => p.kind === 'tower'), { id: 'tower0', kind: 'tower', x: 1, z: -1, rot: 0, dir: 1 });
@@ -111,7 +111,7 @@ test('모든 지역 코드 자연 배치 4개 이하', async () => {
   const { themeFor } = await import('../../prototype/src/core/regions.js');
   const raw = JSON.parse(readFileSync(new URL('../../prototype/data/regions.json', import.meta.url), 'utf8')), over = [];
   let n = 0, max = 0;
-  for (const sido of Object.values(raw)) for (const sgg of Object.values(sido)) for (const d of sgg) { n++; const lay = layoutFor({ theme: themeFor({ c: d.c, n: d.n, level: 'dong' }), code: d.c, obstacles: [] }); max = Math.max(max, lay.length); if (lay.length > 4) over.push(d.c + ' ' + d.n + ' ' + lay.length); }
+  for (const sido of Object.values(raw)) for (const sgg of Object.values(sido)) for (const d of sgg) { n++; const lay = layoutFor({ theme: themeFor({ c: d.c, n: d.n, level: 'dong' }), code: d.c, obstacles: [] }); max = Math.max(max, lay.length); if (lay.length > 4) over.push(d.c + ' ' + d.n + ' ' + lay.length); } // 의자·화분 포함 합 4개 이하 (D-131, M25-4c)
   assert.ok(n > 1000, 'regions ' + n);
   assert.equal(over.length, 0, 'max ' + max + ' over ' + over.length + ': ' + over.slice(0, 5).join(' / '));
 });

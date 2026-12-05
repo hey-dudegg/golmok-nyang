@@ -3,6 +3,7 @@
 import { ACTIONS, BOUNDS, STEP } from './behavior.js';
 import { PROPS, PROP_KINDS, footOf, rectHit } from './props.js';
 import { clamp } from './util.js';
+import './explore_actions_more.js'; // 낙엽 쫓기 (M25-5b): 불러오면 ACTIONS 에 등록
 
 const liveProps = () => PROPS.layout.filter((p) => !p.gone && PROP_KINDS[p.kind]);
 const nearProp = (a) => { let best = null, bd = 1e9; for (const p of liveProps()) { const d = Math.hypot(p.x - (a.x || 0), p.z - (a.z || 0)); if (d < bd) { bd = d; best = p; } } return best; };

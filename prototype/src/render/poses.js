@@ -45,6 +45,8 @@ export const POSES = {
   // 긁기 (M24-4a): 서서 앞발을 높이 뻗어 담·상자 면에 댐. 뒷발만 바닥(plant 'hind'). scratchLow 는 상자(0.28)용으로 덜 세움
   scratch: (d) => ({ plant: 'hind', hp: -0.85, cp: -0.35, hls: 0.55, hlk: 0.35, hrs: 0.55, hrk: 0.35, hsp: 0.08, fls: -0.65, fle: -0.25, frs: -0.65, fre: -0.25, fsp: 0.10,
     np: 0.55, hdp: 0.45, tb: 0.5, tc: 0.05, tw: 0.05, twf: 0.8, eye: 0.7, eL: 0.1, eR: 0.1 }),
+  // 뒷발로 서기 (M25-5a): scratch 바탕으로 더 세우고 앞발을 위로, 위를 봄
+  rearUp: (d) => ({ ...POSES.scratch(d), hp: -1.00, cp: -0.40, hls: 0.65, hlk: 0.35, hrs: 0.65, hrk: 0.35, fls: -1.10, frs: -1.10, fle: -0.45, fre: -0.45, np: 0.10, hdp: -0.20, tb: 0.4, tw: 0.05, eye: 0.8, pupil: 1 }),
   scratchLow: (d) => ({ ...POSES.scratch(d), hp: -0.50, cp: -0.15, hls: 0.30, hrs: 0.30, fls: -0.55, frs: -0.55 }),
   // 꾹꾹이: sit 바탕, 한쪽 앞발 들기 (행동에서 kneadL/kneadR 번갈아). 눈 반쯤 감음
   kneadL: (d) => { const s = POSES.sit(d); return { ...s, fls: s.fls - 0.16, fle: -0.45, np: 0.5, hdp: 0.5, eye: 0.4 }; },

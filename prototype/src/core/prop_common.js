@@ -35,7 +35,7 @@ export function startHop(a, x, z, y, fast, onEnd) {
 }
 export function leaveDone(a) { // 지점에서 완전히 나왔을 때: 점유 해제·쿨다운·기록
   const sl = a.slot, m = pmOf(a); if (!sl) return;
-  propRelease(sl.key, a); m.cool[sl.key] = a.time + PROP_COOLDOWN; m.rej = 0;
+  propRelease(sl.key, a); if (sl.extra) for (const k of sl.extra) propRelease(k, a); m.cool[sl.key] = a.time + PROP_COOLDOWN; m.rej = 0;
   if (sl.state !== 'rising') m.log.push({ t: a.time, ev: 'leave', key: sl.key });
   a.slot = null; a.layer = null; a.setPose('crouch', { pupil: 0.8 });
 }

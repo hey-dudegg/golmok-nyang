@@ -39,9 +39,9 @@ export function classify({ weather_code, cloud_cover, precipitation, snowfall } 
 
 // 행동 점수 배수표(시작점, ?debug에서 조정). 배수 = 1 + (표 값 - 1) × max(0.5, amt)
 export const WX_BIAS = {
-  rain:  { zoom: 0.3, hunt: 0.4, wander: 0.5, belly: 0.3, nap: 1.3, loaf: 1.4, groom: 1.2, watch: 1.2, underHide: 1.6 },
-  storm: { zoom: 0.2, hunt: 0.3, wander: 0.3, belly: 0.2, nap: 1.2, loaf: 1.5, watch: 1.3, underHide: 1.8 },
-  snow:  { wander: 0.8, belly: 0.5, loaf: 1.2 },
+  rain:  { zoom: 0.3, hunt: 0.4, wander: 0.5, belly: 0.3, leafChase: 0.4, butterflyLeap: 0, nap: 1.3, loaf: 1.4, groom: 1.2, watch: 1.2, underHide: 1.6 },
+  storm: { zoom: 0.2, hunt: 0.3, wander: 0.3, belly: 0.2, leafChase: 0.3, butterflyLeap: 0, nap: 1.2, loaf: 1.5, watch: 1.3, underHide: 1.8 },
+  snow:  { wander: 0.8, belly: 0.5, leafChase: 0.5, butterflyLeap: 0, loaf: 1.2 },
   fog:   { watch: 1.2 }, cloudy: {}, clear: {},
 };
 export const WX_BIAS_BABY = { snow: { zoom: 1.2 } }; // 아기 고양이는 눈 장난

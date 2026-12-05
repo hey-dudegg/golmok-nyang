@@ -5,6 +5,7 @@ import { CAR, CRATE, PROP_KINDS, PROPS, WALL, giftWorld, propsEnter } from '../c
 import { makeRng } from '../core/util.js';
 import { wallTex } from './scene_themes.js';
 import { buildTower } from './props_tower.js';
+import { buildChair, buildPot } from './props_seat.js';
 
 export function buildCar(p, std) {
   const g = new THREE.Group(), d = p.dir || 1, { l, w, bottom, hoodY, roofY } = CAR;
@@ -85,7 +86,7 @@ export function giftPop(g, dir, done) {
 }
 // 그룹이 쓴 지오메트리·재질을 해제 (텍스처 없는 재질만. 상자는 색 재질뿐)
 export function disposeGroup(g) { if (g.userData.pop) clearInterval(g.userData.pop); g.traverse((o) => { if (o.geometry) o.geometry.dispose(); if (o.material && !Array.isArray(o.material)) o.material.dispose(); }); }
-const BUILDERS = { car: buildCar, lowwall: buildLowWall, crate: buildCrate, tower: buildTower };
+const BUILDERS = { car: buildCar, lowwall: buildLowWall, crate: buildCrate, tower: buildTower, chair: buildChair, pot: buildPot };
 
 // 장면에 오브젝트를 놓는다. 스위치가 꺼져 있으면 아무것도 하지 않는다. 충돌용 사각형을 S.obstacles 에 더한다
 export function buildPropsFor(S, E, theme, dong, std) {

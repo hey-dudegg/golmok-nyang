@@ -82,7 +82,7 @@ export class CatAgent {
     this.E = 1 - st.needs.sleep; this.B = st.needs.play;
     this.action = entry.key; this.lastAction = entry.key;
     const keep = !!this.slot && (this.slot.action === entry.key || !!(A.stay && A.stay(this))); // stay: runAction 과 같은 조건(R-24). 반응 뒤 같은 지점 행동을 이어 감(내려왔다 다시 오르지 않는다)
-    this.steps = keep ? [] : leaveSteps(this, false); this.step = null; this.move = null; this.arrived = true; this.lookAtYou = 0; this.jump = null;
+    this.steps = keep ? [] : leaveSteps(this, false); this.step = null; this.move = null; this.arrived = true; this.lookAtYou = 0; this.jump = null; if (this.critter) { this.critter = null; this.lookAt = null; }
     const walk = !keep && (this.steps.length > 0 || Math.hypot(H.x - this.x, H.z - this.z) > 0.15);
     this.label = walk ? '골목 산책 중' : A.label;
     if (walk) this.steps.push(STEP.walk(H.x, H.z, 1.1, { timeout: 24 }));
@@ -140,7 +140,7 @@ export class CatAgent {
     return best;
   }
   moveTo(x, z, speed, opts = {}) { this.move = { x, z, speed, ...opts }; this.arrived = false; }
-  pounce(dist) { this.jump = { t: 0, dur: 0.55, dist, x0: this.x, z0: this.z }; this.setPose('stand', { tb: 0.9, fls: -0.7, frs: -0.7, hls: 0.5, hrs: 0.5, eL: 0.1, eR: 0.1, pupil: 1 }); }
+  pounce(dist, opt) { this.jump = { t: 0, dur: (opt && opt.dur) || 0.55, h: (opt && opt.h) || 0.12, dist, x0: this.x, z0: this.z }; this.setPose('stand', { tb: 0.9, fls: -0.7, frs: -0.7, hls: 0.5, hrs: 0.5, eL: 0.1, eR: 0.1, pupil: 1 }); }
   say(text) { if (!this.sim) this.world.say(this, text); }
   slowBlink() { this.slowT = 1.6; }
   earTwitch(i) { this.earK[i] = 0.35; }
@@ -167,7 +167,7 @@ export class CatAgent {
     this.action = k; this.lastAction = k; this.label = A.label; this.isReaction = !!isReaction;
     const keep = !isReaction && this.slot && (this.slot.action === k || !!(A.stay && A.stay(this))); // stay: 다른 키로 같은 자리를 이어 가는 행동(crateNap·giftPeek, R-24)
     this.steps = [...(keep ? [] : leaveSteps(this, false)), ...A.steps(this, this.r)]; if (!isReaction) noteAct(this, k);
-    this.step = null; this.move = null; this.arrived = true; this.lookAtYou = 0;
+    this.step = null; this.move = null; this.arrived = true; this.lookAtYou = 0; if (this.critter) { this.critter = null; this.lookAt = null; }
     this.world.onLabel && this.world.onLabel(this);
   }
   react(k) {
@@ -180,7 +180,7 @@ export class CatAgent {
       for (const s of R.steps(this)) { s.start(this); }
       this.lastAction = 'ignore'; this.world.onLabel && this.world.onLabel(this); return;
     }
-    this.jump = null;
+    this.jump = null; if (this.critter) { this.critter = null; this.lookAt = null; }
     const ps = this.slot && !this.enc ? slotReactSteps(this, k) : null; // 지점 위·아래에서는 그 자리 반응 (D-120)
     if (ps) { this.action = k; this.lastAction = k; this.label = R.label; this.isReaction = true; this.steps = ps; this.step = null; this.move = null; this.arrived = true; this.lookAtYou = 0; this.world.onLabel && this.world.onLabel(this); return; }
     this.runAction(k in REACTIONS ? k : 'stare', true);
@@ -212,7 +212,7 @@ export class CatAgent {
       const J = this.jump; J.t += dt; const k = clamp(J.t / J.dur, 0, 1);
       const d = J.dist * this.scale * smooth(k);
       this.x = J.x0 + Math.sin(this.yaw) * d; this.z = J.z0 + Math.cos(this.yaw) * d;
-      this.v.root.position.y = this.y + Math.sin(k * Math.PI) * 0.12 * this.scale;
+      this.v.root.position.y = this.y + Math.sin(k * Math.PI) * J.h * this.scale;
       if (k >= 1) { this.jump = null; this.v.root.position.y = this.y; this.setPose('crouch', { pupil: 0.8 }); }
     } else if (this.move && !this.arrived) {
       const M = this.move;

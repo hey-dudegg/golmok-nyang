@@ -14,15 +14,15 @@
 - [x] DB 비밀번호는 **영문·숫자만**으로 만들고, 비밀번호 관리자에 보관합니다.
 
 ## 3. 새 프로젝트 각각 설정 (두 프로젝트 모두)
-- [ ] Authentication → Sign In / Providers: **Allow anonymous sign-ins 켬**, Email은 끔. 캡차는 **아직 끈 채로** 둡니다.
-- [ ] Authentication → URL Configuration: 각 프로젝트에 자기 주소만 넣습니다.
+- [x] Authentication → Sign In / Providers: **Allow anonymous sign-ins 켬**, Email은 끔. 캡차는 **아직 끈 채로** 둡니다.
+- [x] Authentication → URL Configuration: 각 프로젝트에 자기 주소만 넣습니다.
   - 운영: `https://golmok-nyang.pages.dev/`, `https://golmok-nyang.pages.dev/**`
   - 테스트: `https://test.golmok-nyang.pages.dev/`, `https://test.golmok-nyang.pages.dev/**`
-- [ ] Realtime 설정: **Enable Realtime service 켬**, **Allow public access 끔**
+- [x] Realtime 설정: **Enable Realtime service 켬**, **Allow public access 끔**
 
 ## 4. 팀장에게 공개값 전달 (두 프로젝트 각각, 채팅 가능)
-- [ ] Project Settings → Data API(또는 API)의 **Project URL** (`https://xxxx.supabase.co`)
-- [ ] API Keys의 **Publishable key** (`sb_publishable_...`)
+- [x] Project Settings → Data API(또는 API)의 **Project URL** (`https://xxxx.supabase.co`)
+- [x] API Keys의 **Publishable key** (`sb_publishable_...`)
 - 전달하시면 팀장이 앱 설정(config.js)과 보안 설정(CSP)을 바꿔 `test` 브랜치에 올립니다(승인 후).
 
 ## 5. GitHub 환경과 Secret (새 프로젝트 값으로)

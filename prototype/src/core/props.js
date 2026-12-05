@@ -2,6 +2,8 @@
 // core 규칙: three·DOM 없음. 기능 스위치(PROPS.on)는 개발 중 꺼짐 (D-120): 꺼져 있으면 배치는 항상 빈 배열이라 기존 화면·행동이 그대로다.
 import { makeRng } from './util.js';
 import { BOUNDS, LOOK } from './behavior.js';
+import { CHAIR, POT, SEAT_KINDS, seatLayout } from './props_seat.js';
+export { CHAIR, POT };
 
 // ── 차 크기 상수 (D-128: 소형 세단 비율. 전체 길이 3.0m 유지, 보닛 0.85 + 캐빈 1.3 + 트렁크 0.85. 이 값만 바꾸면 지점이 따라간다) ──
 export const CAR_HOOD_LEN = 0.85; // 보닛 길이(m). 성체 몸길이 약 0.4m 가 엎드려 앞유리 앞에 들어간다
@@ -44,8 +46,9 @@ PROP_KINDS.tower = { label: '캣타워', size: { l: TOWER.l, w: TOWER.w, h: TOWE
     { id: 'mid', mode: 'on', action: 'towerLie', pos: [-0.20, 0], y: TOWER.midY, poses: ['lie', 'sit'], cap: 1, inset: 0.10, approach: [-0.20, 0.40], shade: 0, warm: 0.6, tag: 'rest', shadowMax: 0.22 },
     { id: 'top', mode: 'on', action: 'towerLookout', pos: [0.25, 0], y: TOWER.topY, poses: ['sit', 'lie'], cap: 1, inset: 0.08, via: ['mid'], approach: [-0.20, 0.40], shade: 0, warm: 0.5, tag: 'perch', shadowMax: 0.18 },
   ] };
+PROP_KINDS.chair = SEAT_KINDS.chair; PROP_KINDS.pot = SEAT_KINDS.pot; // 의자·화분 (M25-4b, props_seat.js)
 export const TOWER_KEYS = new Set(['towerDen', 'towerLie', 'towerLookout']); // 같은 오브젝트 묶음: 최근 3개 행동 안에 하나만 (3.3)
-export const PROP_ACTION_KEYS = new Set(['hoodLoaf', 'underHide', 'wallLoaf', 'wallSit', 'crateSit', 'crateNap', 'giftPeek', 'giftSniff', 'fleeHide', ...TOWER_KEYS]);
+export const PROP_ACTION_KEYS = new Set(['hoodLoaf', 'underHide', 'wallLoaf', 'wallSit', 'wallWalk', 'crateSit', 'crateNap', 'giftPeek', 'giftSniff', 'fleeHide', 'perchSit', ...TOWER_KEYS]);
 export const PROP_COOLDOWN = 90; // 같은 고양이·같은 지점 재진입 쿨다운(초, 4A-2)
 
 // 전역 상태: 지금 장면의 배치와 점유 (장면은 한 번에 하나라 모듈 단위로 둔다. 순수 상태라 node 시험 가능)
@@ -115,7 +118,10 @@ export function layoutFor({ theme, code, obstacles = [], force }) {
   for (const w of walls) for (const s of PROP_KINDS.lowwall.slots) if (s.action === 'wallLoaf') { const q = slotWorld(w, s); obs.push({ x: q.ax, z: q.az, r: CRATE_KEEP - OBJ_GAP }); }
   const crates = crateLayout({ theme, code, obstacles: obs, force });
   for (const c of crates) obs.push({ ...PROP_KINDS.crate, x: c.x, z: c.z, rot: c.rot });
-  return [...cars, ...walls, ...crates, ...towerLayout({ theme, code, obstacles: obs, force, cars, walls, crates })];
+  const towers = towerLayout({ theme, code, obstacles: obs, force, cars, walls, crates });
+  for (const t of towers) obs.push({ ...PROP_KINDS.tower, x: t.x, z: t.z, rot: 0 });
+  const seats = seatLayout({ theme, code, obstacles: obs, force, existing: [...cars, ...walls, ...crates, ...towers] }, { kinds: PROP_KINDS, slotWorld, isFree, nearestFree, OBJ_GAP, BOUNDS }); // 맨 끝, 별도 난수 (M25-4b)
+  return [...cars, ...walls, ...crates, ...towers, ...seats];
 }
 // 캣타워 (M8-1, 설계 2장): 맨 끝에 별도 난수로 놓아 기존 차·담·상자 배치는 그대로. 공원 70%, 골목 25%(차 없을 때만), 시장 0. 뒷줄 z -1.3~-0.7, x -1.6~1.6
 // 담 접근점·상자 접근점 둘레 TOWER_KEEP 과 캣타워 자신의 접근점 둘레는 비워 둔다. force.tower = { x, z } 면 그 자리 그대로, 차 고정(force.x·z) 시험은 놓지 않는다

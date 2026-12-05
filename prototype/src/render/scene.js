@@ -8,6 +8,7 @@ import { attachBackdrop } from './backdrop.js';
 import { FLASH, createWeatherFx } from './weather_fx.js';
 import { VIEW_MODES, buildAlley, buildMarket, buildPark, canvasTex, speckle } from './scene_themes.js';
 import { buildPropsFor } from './props.js';
+import { createCritterFx } from './critters.js';
 import { buildShelterRoofs } from './shelter_roofs.js';
 import { needShelter } from '../core/weather_rules.js';
 
@@ -46,6 +47,7 @@ export class Scene3D {
     this.sky = this.makeSky(); this.scene.add(this.sky);
     const q = typeof location !== 'undefined' ? new URLSearchParams(location.search) : null;
     this.fx = createWeatherFx(this.scene, { flash: !(q && q.get('flash') === '0'), height: () => this.renderer.domElement.height, tint: () => this.scene.fog.color.clone().lerp(new THREE.Color(0xffffff), 0.55) });
+    this.critters = createCritterFx(this.scene);
     this.wxKind = null; this.wxRegion = '';
   }
   // 날씨(날씨_설계 3장): wx { kind, amt } | null. 하늘·빛 섞기는 setTime 이 fx.cur 로, 입자는 tickWeather 가
