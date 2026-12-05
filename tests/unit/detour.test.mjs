@@ -52,3 +52,22 @@ test('시작점이 소품 안: 우회 시도 없이 0점(직선 유지), 오류 
   assert.deepEqual(detour([crate(0.6, 0.4)], P(0.6, 0.4), P(0.6, 0.795)), []);
   assert.deepEqual(detour([crate(0.6, 0.4)], P(0.5, 0.3), P(1.5, 0.4)), []);
 });
+
+// M25-7a: 새끼 여유 비례·직행 이동용 detourVia
+import { detourVia } from '../../prototype/src/core/detour.js';
+test('새끼(scale 0.6): 여유가 줄어 우회 모서리가 상자에 더 가깝고, 어른(scale 1)은 기본과 같다', () => {
+  const o = crate(0.6, 0.4), from = P(0, 0), to = P(0.6, 0.795);
+  const ad = detour([o], from, to, { scale: 1 }), base = detour([o], from, to), kit = detour([o], from, to, { scale: 0.9 * DETOUR.adultScale });
+  assert.deepEqual(ad, base); assert.deepEqual(detour([o], from, to, { scale: 0.9 }), base); // 성묘 scale 0.85~1 은 불변
+  assert.equal(kit.length, 1);
+  const gap = (p) => Math.max(Math.abs(p.x - o.x) - o.hx, Math.abs(p.z - o.z) - o.hz);
+  assert.ok(Math.abs(gap(ad[0]) - DETOUR.m) < 1e-6 && Math.abs(gap(kit[0]) - DETOUR.m * 0.9) < 1e-6);
+  assert.ok(Math.abs(gap(detour([o], from, to, { scale: 0.1 })[0]) - DETOUR.minM) < 1e-6); // 하한: 충돌 밀어냄(0.08) 안쪽으로는 안 줄임
+});
+test('detourVia: 가짜 world(장애물 없음)면 [], 고양이 a 의 world·scale·layer 를 쓴다', () => {
+  assert.deepEqual(detourVia({ x: 0, z: 0, scale: 1, world: {} }, P(1, 1)), []);
+  const o = crate(0.6, 0.4), a = { x: 0, z: 0, scale: 1, layer: null, world: { obstacles: [o], blocked: () => false } };
+  assert.equal(detourVia(a, P(0.6, 0.795)).length, 1);
+  assert.deepEqual(detourVia({ ...a, layer: 'c' }, P(0.6, 0.795)), []); // 자기 소품 위·아래면 그 소품은 무시
+  assert.deepEqual(detourVia({ ...a, world: { obstacles: [o], blocked: () => true } }, P(0.6, 0.795)), []); // 우회점 전부 막히면 직선(호출부 퇴행 없음)
+});

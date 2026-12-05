@@ -3,6 +3,7 @@ import { BOUNDS } from '../core/behavior.js';
 import { TAU, clamp, makeRng } from '../core/util.js';
 import { TRIP } from './trips.js';
 import { PS, pickSlot } from '../core/prop_actions.js';
+import { detourVia } from '../core/detour.js';
 
 // 두 마리가 만나는 동안의 단계표. 시각(초)만으로 어느 단계인지 정해지고, 두 고양이는 그 단계표를 따라 움직인다.
 // 서로 바라보기: 만나는 내내 두 마리의 시선(lookAt)을 상대 머리에 묶고, 단계마다 몸 방향(yaw)과 떨어진 거리를 정한다.
@@ -55,7 +56,6 @@ export class Encounter {
         if (!W.blocked(q.x, q.z, 0.25)) P = q;
       }
       const hs = this.loser === 'host' && !H.slot && pickSlot(H, 'underHide'); // 진 쪽이 주인이면 차 밑으로 숨으러 간다 (6장). 방금 내려온 지점은 쿨다운이라 제외
-      this.hideKey = hs && !W.blocked(hs.ax, hs.az, 0.2) ? hs.key : null; if (this.hideKey) P = { x: hs.ax, z: hs.az };
       this.hideKey = hs ? hs.key : null; if (hs) P = { x: hs.ax, z: hs.az };
       this.fleeTo = P || { x: clamp(lp.x + Math.cos(away) * 0.8, BOUNDS.x0 + 0.3, BOUNDS.x1 - 0.3), z: clamp(lp.z + Math.sin(away) * 0.5, BOUNDS.z0 + 0.3, BOUNDS.z1 - 0.2) };
       add('glare', '노려보기', 0.2, { pos: (role) => at(M, u, 1.5, role), speed: 0.6,
@@ -74,7 +74,7 @@ export class Encounter {
         says: [[0.2, 'host', '냥!'], [1.4, 'guest', '캭!'], [3.0, 'host', '냥냥!']] });
       add('chase', '추격', 0.2, {
         pos: (role, _E, tl) => {
-          if (role === E.loser) return tl < 0.4 ? null : E.fleeTo;
+          if (role === E.loser) { if (tl < 0.4) return null; const w = detourVia(E[role], E.fleeTo); return w[0] || E.fleeTo; } // 달아나는 길의 소품 모서리 우회 (M25-7a)
           const l = E[E.loser], c = E[E.winner], dx = c.x - l.x, dz = c.z - l.z, d = Math.hypot(dx, dz) || 1, stop = 0.8 * B;
           return d <= stop ? null : { x: l.x + dx / d * stop, z: l.z + dz / d * stop };
         },

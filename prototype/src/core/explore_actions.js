@@ -1,8 +1,9 @@
 // core/explore_actions.js: 햇볕·냄새·뺨 비비기·꼬리 쫓기 (M12-2, R-02 ★2차). 새 자세·오브젝트 없이 기존 자세·오버레이·STEP 조합만.
 // behavior.js 는 props.js 를 가져올 수 없어(순환) 따로 둔다. 불러오는 순간 ACTIONS 표에 들어간다(clock.js 가 가져옴). 점수는 낮게, 감정 편향은 clock.js EMO_BIAS.
 import { ACTIONS, BOUNDS, STEP } from './behavior.js';
-import { PROPS, PROP_KINDS, footOf, rectHit } from './props.js';
+import { PROPS, PROP_KINDS, CAR, footOf, rectHit } from './props.js';
 import { clamp } from './util.js';
+import { detourVia } from './detour.js';
 import './explore_actions_more.js'; // 낙엽 쫓기 (M25-5b): 불러오면 ACTIONS 에 등록
 
 const liveProps = () => PROPS.layout.filter((p) => !p.gone && PROP_KINDS[p.kind]);
@@ -18,14 +19,19 @@ function edgePoint(p, a, m, corner) {
   return { x: clamp(p.x + nx * c + nz * s, BOUNDS.x0, BOUNDS.x1), z: clamp(p.z - nx * s + nz * c, BOUNDS.z0, BOUNDS.z1), da: { x: -sx * c, z: sx * s }, db: { x: -sz * s, z: -sz * c } };
 }
 // 담·상자 긁기(M24-5b): 담은 카메라 쪽 면(로컬 +z) 고정, 상자는 가까운 변. 점유 관리 없음
-const SCRATCH_KINDS = new Set(['lowwall', 'crate']);
-const SCRATCH_GAP = (a, o) => (o.kind === 'crate' ? 0.12 : 0.09) + 0.06 * (a.scale || 1); // 측정: 담 앞발 0.02~0.06, 상자 0.01~0.03
+const SCRATCH_KINDS = new Set(['lowwall', 'crate', 'car']);
+const WHEEL_X = CAR.l / 2 - 0.62; // 자동차 바퀴 앞뒤 중심(로컬 ±), 바깥 면은 풋프린트 hz 와 같다
+const SCRATCH_GAP = (a, o) => (o.kind === 'crate' || o.kind === 'car' ? (o.kind === 'car' ? 0.11 : 0.12) : 0.09) + 0.06 * (a.scale || 1); // 측정: 담 앞발 0.02~0.06, 상자 0.01~0.03
 const nearScratch = (a) => { let best = null, bd = 2.5; for (const p of liveProps()) { if (!SCRATCH_KINDS.has(p.kind) || p.look === 'gift') continue; const d = Math.hypot(p.x - (a.x || 0), p.z - (a.z || 0)); if (d < bd) { bd = d; best = p; } } return best; };
-function facePoint(o, a, m) {
-  if (o.kind !== 'lowwall') return edgePoint(o, a, m, false);
-  const f = footOf(o.kind), c = Math.cos(o.rot || 0), s = Math.sin(o.rot || 0), dx = (a.x || 0) - o.x, dz = (a.z || 0) - o.z, lx = clamp(dx * c - dz * s, -f.hx + 0.15, f.hx - 0.15), lz = f.hz + m;
+export function facePoint(o, a, m) { // 긁는 면 앞의 점(월드). m=0 이면 면 위
+  if (o.kind === 'crate') return edgePoint(o, a, m, false);
+  const f = footOf(o.kind), c = Math.cos(o.rot || 0), s = Math.sin(o.rot || 0), dx = (a.x || 0) - o.x, dz = (a.z || 0) - o.z, cx = dx * c - dz * s, cz = dx * s + dz * c;
+  let lx, lz;
+  if (o.kind === 'car') { lx = (cx < 0 ? -1 : 1) * WHEEL_X; lz = (cz < 0 ? -1 : 1) * (f.hz + m); }
+  else { lx = clamp(cx, -f.hx + 0.15, f.hx - 0.15); lz = f.hz + m; }
   return { x: clamp(o.x + lx * c + lz * s, BOUNDS.x0, BOUNDS.x1), z: clamp(o.z - lx * s + lz * c, BOUNDS.z0, BOUNDS.z1) };
 }
+const walkVia = (a, p, sp) => [...detourVia(a, p), p].map((q) => STEP.walk(q.x, q.z, sp)); // 소품 모서리 우회해 걷기 (M25-7a)
 const freeSpot = (a, r) => { // 오브젝트가 없는 자리(햇볕 자리)
   for (let i = 0; i < 12; i++) { const p = a.randomPoint(r, 2.0); if (!liveProps().some((o) => rectHit({ ...footOf(o.kind), x: o.x, z: o.z, rot: o.rot }, p.x, p.z, 0.3))) return p; }
   return null;
@@ -69,12 +75,12 @@ export const EXPLORE_ACTIONS = {
       return [...(p ? [STEP.walk(p.x, p.z, 0.8)] : []), STEP.pose('loaf', 1.5), STEP.pose('sun', 1.5), STEP.track('sun', hold, null, { fls: mono(fl), frs: mono(fl), hls: mono(hl), hrs: mono(hl) }, { fx: sg }), STEP.pose('loaf', 1.5)]; } },
   sniffProp: { label: '물건 냄새 맡기', score: (a) => (nearProp(a) ? 0.08 + a.p.bold * 0.02 : 0),
     steps: (a, r) => { const o = nearProp(a); if (!o) return [STEP.wait(0.1)]; const p = edgePoint(o, a, 0.3, false);
-      return [STEP.walk(p.x, p.z, 0.7), STEP.call((a) => { a.yawTarget = a.yawTo(o); }), STEP.face(Math.atan2(o.x - p.x, o.z - p.z)),
+      return [...walkVia(a, p, 0.7), STEP.call((a) => { a.yawTarget = a.yawTo(o); }), STEP.face(Math.atan2(o.x - p.x, o.z - p.z)),
         STEP.pose('crouch', r.range(2.2, 3.6), { np: 0.1, hdp: -0.05 }, (a, t) => { a.ov.hdp = Math.sin(t * 16) * 0.025; }), STEP.pose('sit', 1.6)]; } },
   cheekRub: { label: '모서리에 뺨 비비기', score: (a) => 0.07 + a.p.social * 0.03,
     steps: (a, r) => { const o = nearProp(a); let p, q;
       if (o) { p = edgePoint(o, a, 0.28, true); q = edgePoint(o, a, 0.12, true); } else { const sx = a.x < 0 ? BOUNDS.x0 + 0.3 : BOUNDS.x1 - 0.3; p = { x: sx, z: BOUNDS.z0 + 0.3 }; q = { x: sx + (sx < 0 ? -0.12 : 0.12), z: BOUNDS.z0 + 0.15 }; }
-      const n = r.int(2, 3), s = [STEP.walk(p.x, p.z, 0.8), STEP.face(Math.atan2(q.x - p.x, q.z - p.z)), STEP.pose('stand', 0.4, { eye: 0.4 })];
+      const n = r.int(2, 3), s = [...walkVia(a, p, 0.8), STEP.face(Math.atan2(q.x - p.x, q.z - p.z)), STEP.pose('stand', 0.4, { eye: 0.4 })];
       for (let i = 0; i < n; i++) {
         const sgn = i % 2 ? -1 : 1, d = q.da && (i % 2 ? q.db : q.da);
         s.push(rubStep(q.x, q.z, 0.9, sgn));
@@ -88,7 +94,7 @@ export const EXPLORE_ACTIONS = {
       s.push(STEP.pose(r.chance(0.5) ? 'loaf' : 'sit', r.range(1.5, 3))); return s; } },
   headBump: { label: '모서리에 머리 박치기', score: (a) => (nearProp(a) ? 0.06 + a.p.social * 0.03 : 0),
     steps: (a, r) => { const o = nearProp(a); if (!o) return [STEP.wait(0.1)]; const p = edgePoint(o, a, 0.28, true), q = edgePoint(o, a, 0.12, true), n = r.int(2, 3);
-      const s = [STEP.walk(p.x, p.z, 0.8), STEP.face(Math.atan2(q.x - p.x, q.z - p.z)), STEP.pose('headBump', 0.4)];
+      const s = [...walkVia(a, p, 0.8), STEP.face(Math.atan2(q.x - p.x, q.z - p.z)), STEP.pose('headBump', 0.4)];
       for (let i = 0; i < n; i++) s.push(bumpStep(q.x, q.z, 0.5), bumpStep(p.x, p.z, 0.6, { back: true }));
       s.push(STEP.pose('sit', 1.8, { eye: 0.5 })); return s; } },
   tailChase: { label: '꼬리 쫓기', score: (a) => (a.kitten ? 0.08 + a.p.playful * 0.04 : 0),
@@ -106,10 +112,10 @@ export const EXPLORE_ACTIONS = {
       for (let i = 0, n = r.int(1, 2); i < n; i++) { if (i) s.push(STEP.pose(pn, 0.4)); s.push(STEP.pose(pn, r.range(1.2, 2.2), null, kick)); }
       s.push(STEP.pose('sit', 1.0)); if (r.chance(0.3)) s.push(STEP.pose('sit', 0.5, null, (a, t) => { a.ov.hdr = Math.sin(t * 30) * 0.25 * (1 - t / 0.5); }));
       return s; } },
-  scratch: { label: '담·상자 긁기', score: (a) => (nearScratch(a) ? 0.05 + a.p.energy * 0.03 + a.p.bold * 0.02 : 0), // 서서 앞발로 면 긁기 (M24-5b)
+  scratch: { label: '담·상자·바퀴 긁기', score: (a) => (nearScratch(a) ? 0.05 + a.p.energy * 0.03 + a.p.bold * 0.02 : 0), // 서서 앞발로 면 긁기 (M24-5b)
     steps: (a, r) => { const o = nearScratch(a); if (!o) return [STEP.wait(0.1)]; const m = SCRATCH_GAP(a, o), p = facePoint(o, a, m), q = facePoint(o, a, 0);
       const st = { fls: [[0, 0], [0.18, 0.25], [0.36, 0]], frs: [[0, 0.25], [0.18, 0], [0.36, 0.25]], hr: [[0, 0.03], [0.18, -0.03], [0.36, 0.03]] };
-      const s = [STEP.walk(p.x, p.z, 0.8), STEP.face(Math.atan2(q.x - p.x, q.z - p.z)), STEP.pose('stand', 0.4), STEP.track(o.kind === 'crate' ? 'scratchLow' : 'scratch', r.range(2.5, 4.5), null, st, { period: 0.36 })];
+      const s = [...walkVia(a, p, 0.8), STEP.face(Math.atan2(q.x - p.x, q.z - p.z)), STEP.pose('stand', 0.4), STEP.track(o.kind === 'crate' || o.kind === 'car' ? 'scratchLow' : 'scratch', r.range(2.5, 4.5), null, st, { period: 0.36 })];
       if (r.chance(0.4)) s.push(STEP.pose('stretch', 2.0));
       return [...s, STEP.pose('stand', 0.5), STEP.pose('sit', 1.5)]; } },
 };

@@ -50,6 +50,7 @@ async function shootAction(o) {
         const g = { ex: f2((v.hFinal || 0) - (v.hOff || 0)), hy: hT.map((q) => f2(q.y)), fy: fT.map((q) => f2(q.y)), he: [f2(hT[0].distanceTo(eP[0])), f2(hT[1].distanceTo(eP[1]))], fe: [f2(fT[0].distanceTo(eP[0])), f2(fT[1].distanceTo(eP[1]))] };
         const X = window.__props, o = (X.PROPS.layout || []).find((q) => q.kind === 'lowwall' || q.kind === 'crate' || q.kind === 'chair' || q.kind === 'pot');
         if (o) { const K = X.PROP_KINDS[o.kind]; g.wall = o.kind + ' ' + fT.map((q) => { const lx = Math.abs(q.x - o.x) - K.hx, lz = Math.abs(q.z - o.z) - K.hz; return f2(lx < 0 && lz < 0 ? Math.max(lx, lz) : Math.hypot(Math.max(lx, 0), Math.max(lz, 0))) + '(y' + f2(q.y) + '/h' + f2(K.size.h) + ')'; }).join(' '); } // 회전 0 가정, 면까지 바깥 거리
+        else { const cp = window.__A.v.root ? window.__A.v.root.position : { x: 0, z: 0 }, t = (X.PROPS.layout || []).filter((q) => q.kind === 'car').sort((m, n) => Math.hypot(m.x - cp.x, m.z - cp.z) - Math.hypot(n.x - cp.x, n.z - cp.z))[0]; if (t) { const K = X.PROP_KINDS.car, fz = K.hz + 0.02, wx = K.hx - 0.62, wr = 0.19; g.wall = t.kind + ' ' + fT.map((q) => { const dx = q.x - t.x, dz = q.z - t.z; const d = Math.abs(dz) - fz; return f2(d) + '(y' + f2(q.y) + '/wheel0~' + f2(2 * wr) + ' dxw' + f2(Math.abs(Math.abs(dx) - wx)) + ')'; }).join(' '); } } // 자동차 바퀴 바깥 면까지 거리 (M25-7b)
         return g;
       };
       if (!poses || props.length) app.propsSet(true, force); // --poses 도 --props 를 주면 소품을 놓는다(앞발–면 거리 측정용)
