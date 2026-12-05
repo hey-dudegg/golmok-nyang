@@ -8,7 +8,7 @@
 |---|---|---|---|---|
 | M26-1 | M25-7 secure-check·커밋·test 푸시 | 팀장 | D-22 R-24 | 완료 |
 | M26-2 | 소품_접근_우회 설계 4·8장 문구(직행 3곳 처리) | architect | R-24 | 완료 |
-| M26-3 | 간헐 실패 관찰(tower 폭 일정·find_cat), 재발 시 AH3 | debugger | R-24 | 관찰 |
+| M26-3 | 간헐 실패 관찰(tower 폭 일정·find_cat), 재발 시 AH3 | debugger | R-24 | 완료(19/19) |
 | M26-4 | sql-apply 결과 반영·두 브라우저 실시간 확인 지원 | devops·사용자 | D-110 R-12 | 사용자 5·6번 대기 |
 | M26-5 | Turnstile Site Key 적용·CSP 확인 | devops | R-19 D-11 | 사용자 10번 대기 |
 | M26-6 | 개인정보 문안 확정·반영(익명 번호 8자리) | documenter·developer | R-07 D-132 | 완료 |

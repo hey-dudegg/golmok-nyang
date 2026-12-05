@@ -80,7 +80,7 @@ export function createClock(store) {
   },
   ctx(cat, ms, st) { // 점수 함수(ACTIONS[k].score)가 읽는 모양으로 맞춘 계산용 대역
     const { alt } = sunPosition(new Date(ms), cat.geo.lat, cat.geo.lng), deg = alt * 180 / Math.PI;
-    return { p: cat.g.personality, kitten: cat.g.months < 6, cat, E: 1 - st.needs.sleep, B: st.needs.play,
+    return { clock: true, p: cat.g.personality, kitten: cat.g.months < 6, cat, E: 1 - st.needs.sleep, B: st.needs.play,
       world: { night: deg < -3 ? 1 : 0, day: smooth(clamp((deg + 4) / 14, 0, 1)), gift: this.giftAt(ms) }, nearestCat: () => null, mom: () => null };
   },
   giftAt(ms) { // 그 시각에 상자가 있나(placed <= ms < until, 결정 시점 기준). age: 놓인 뒤 ms, first: 놓인 뒤 이 고양이의 첫 결정

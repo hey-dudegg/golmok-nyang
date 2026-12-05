@@ -226,7 +226,9 @@ export class CatAgent {
         const step = Math.min(dist, speedNow * dt);
         let nx = this.x + (dx / dist) * step, nz = this.z + (dz / dist) * step;
         const pushed = this.world.resolve(this, nx, nz);
-        this.x = pushed.x; this.z = pushed.z;
+        let px = pushed.x, pz = pushed.z; const moved = Math.hypot(px - this.x, pz - this.z);
+        if (moved > step + 1e-6) { const k = step / moved, q = this.world.resolve(this, this.x + (px - this.x) * k, this.z + (pz - this.z) * k); px = q.x; pz = q.z; } // 사각형 모서리에서 밀어내기 축이 바뀌면 한 프레임에 걸음보다 크게 튄다: 걸음 길이로 줄여 다시 밀기 (M26-3)
+        this.x = px; this.z = pz;
         if (pushed.stuck) M.stuckT = (M.stuckT || 0) + dt; if (M.stuckT > 1.5) this.arrived = true;
       }
       if (!M.keepPose && this.pq.goal !== this._walkPose) { this._walkPose = poseTarget(this.v.dim, 'stand', { tb: M.speed > 2 ? 0.35 : this.p.social > 0.6 ? 1.2 : 0.75, tw: 0.08 }); this.setTarget(this._walkPose); }

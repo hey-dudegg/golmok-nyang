@@ -1,6 +1,6 @@
 // 오브젝트 O1 브라우저 시험 B (M5·M7-2 분할): 낮은 담 wallLoaf·종이 상자 crateSit·스위치 끄기(10)·누수(9). tests/props.js 와 같은 도우미.
 // 사용: BASE_URL=http://127.0.0.1:<포트>/prototype/ node tests/props_b.js   (서버 필요)
-const { launch, open, run } = require('./lib/common');
+const { launch, open, run, pinMascot } = require('./lib/common');
 
 run('props_b (담·상자·스위치 끄기·누수)', async () => {
   const b = await launch(); const errs = [];
@@ -81,7 +81,7 @@ run('props_b (담·상자·스위치 끄기·누수)', async () => {
         ok('9d-n 앉은 동안 꼬리 관절이 벽 안쪽이거나 벽 위(바깥으로 새지 않음)', sampled > 30 && tailBad === 0, `sampled ${sampled} bad ${tailBad} worst ${tailWorst.toFixed(3)} ${tailInfo}`);
         ok('9d-o 입퇴장: 앞벽을 도약으로 넘음(들어갈 때·나올 때 각 도약)·몸통 관절이 벽높이 아래로 벽 면을 지나지 않음·T1 0', hopsSeen >= 2 && cross === 0 && r.viol.length === 0, `hops ${hopsSeen} cross ${cross} ${crossAt} viol ${v3(r)}`); }
       a = mk(CF, CA); a.kitten = true; a.cat.g.months = 2; r = rec(a); ok('9d-h 새끼 점수 양수', X.ACTIONS.crateSit.score(a) > 0);
-      let inK = false; a.playManual('crateSit'); tick(r, 1500, (a) => { if (a.slot && a.slot.state === 'under') inK = true; }); ok('9d-i 새끼도 들어감', inK && r.viol.length === 0);
+      let inK = false; a.playManual('crateSit'); tick(r, 1500, (a) => { if (a.slot && a.slot.state === 'under') inK = true; }); ok('9d-i 새끼도 들어감', inK && r.viol.length === 0, `in ${inK} viol ${v3(r)}`);
       // 쓰다듬기 반응: 그 자리에서 sit 몸짓, 내려오지 않고 위치 불변
       a = mk(CF, CA); a.playManual('crateSit'); r = rec(a); toOn(r); const P0 = { x: a.x, z: a.z }; let dmax = 0;
       a.react('pet'); tick(r, 60, (a) => { dmax = Math.max(dmax, Math.hypot(a.x - P0.x, a.z - P0.z)); });
@@ -101,10 +101,11 @@ run('props_b (담·상자·스위치 끄기·누수)', async () => {
   });
   // 9) 누수: 차가 있는 같은 지역을 여러 번 다시 지어도 지오메트리·텍스처 누적 증가 없음 (렌더가 돈 뒤에 잰다)
   const memNow = () => p.evaluate(() => new Promise((res) => { window.__advance(3); setTimeout(() => res({ g: window.__app.s.renderer.info.memory.geometries, t: window.__app.s.renderer.info.memory.textures }), 900); }));
-  await p.evaluate(() => window.__app.propsSet(true, { x: 0, z: -1.1, dir: 1 })); await memNow(); /* 첫 렌더 뒤 안정 */ await p.evaluate(() => window.__app.propsSet(true, { x: 0, z: -1.1, dir: 1 })); const m0 = await memNow();
+  // 다시 지을 때마다 마스코트를 가운데에 세우고 손님 방문을 멈춘다(pinMascot 주석: 가장자리 진입·손님 등장은 누수 없이도 오름, M26-3b·3d)
+  await p.evaluate(() => window.__app.propsSet(true, { x: 0, z: -1.1, dir: 1 })); await pinMascot(p); await memNow(); /* 첫 렌더 뒤 안정 */ await p.evaluate(() => window.__app.propsSet(true, { x: 0, z: -1.1, dir: 1 })); await pinMascot(p); const m0 = await memNow();
   // 반복 다시 짓기 8회, 회마다 측정. memory.geometries는 그려진 것만 세어 ±3 흔들리므로(M5-7) 단발 비교 대신 누적 증가로 판정:
   // 뒤 절반 최대 <= 앞 절반 최대 + 3 (진짜 누수 회당 +1 이상이면 차이 4 이상). 텍스처는 흔들림 없어 처음값 +2.
-  const series = []; for (let i = 0; i < 8; i++) { await p.evaluate(() => window.__app.propsSet(true, { x: 0, z: -1.1, dir: 1 })); series.push(await memNow()); }
+  const series = []; for (let i = 0; i < 8; i++) { await p.evaluate(() => window.__app.propsSet(true, { x: 0, z: -1.1, dir: 1 })); await pinMascot(p); series.push(await memNow()); }
   const memAfter = series[series.length - 1];
   let fail = 0;
   for (const [n, c, d] of R.out) { if (!c) fail++; console.log((c ? 'PASS ' : 'FAIL ') + n + (d ? '  [' + d + ']' : '')); }

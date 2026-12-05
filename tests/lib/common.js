@@ -108,6 +108,16 @@ function run(name, fn) {
   }, (e) => { clearTimeout(guard); console.log(`RESULT FAIL ${name}: ${e && e.stack ? e.stack.split('\n').slice(0, 3).join(' | ') : e}`); process.exit(1); });
 }
 
+// 누수 측정 전 마스코트를 화면 가운데에 세운다(M26-3b): renderer.info.memory.geometries 는 처음 그려질 때 세므로
+// 화면 가장자리를 걷다 들어오면 누수 없이도 +8 까지 오른다. 마스코트 x 를 돌려준다.
+// 측정 중 놀러온 고양이(손님 모델 지오메트리 +5, 끝나면 dispose)가 오면 일시적으로 오르므로(M26-3d) 방문·외출 일정도
+// 1시간 멈춘다(어드민 returnNow 와 같은 forced 'none'). goDong(propsSet)이 resetVisit 로 풀므로 다시 지은 뒤 다시 부른다.
+function pinMascot(p, x = 0, z = 0.3) {
+  return p.evaluate(([x, z]) => { const app = window.__app, a = app.mascot; if (app.enc) app.abortEnc(); if (app.away) app.returnNow();
+    app.forced = { type: 'none', trip: { t1: Date.now() + 3600000 } };
+    a.steps = []; a.step = null; a.move = null; a.arrived = true; a.manual = true; a.pm = null; a.x = x; a.z = z; return a.x; }, [x, z]);
+}
+
 function ensureDir(d) { fs.mkdirSync(d, { recursive: true }); return d; }
 
-module.exports = { puppeteer, SLOW, BASE_URL, TIMEOUT, OUT, BASELINE, wait, url, launch, collectErrors, open, run, ensureDir, chromePath };
+module.exports = { puppeteer, SLOW, BASE_URL, TIMEOUT, OUT, BASELINE, wait, url, launch, collectErrors, open, run, ensureDir, chromePath, pinMascot };

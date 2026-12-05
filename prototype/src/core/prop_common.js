@@ -17,9 +17,9 @@ export function pickSlot(a, action, opt) {
   for (const s of list) {
     if (opt && opt.gift && s.prop.look !== 'gift') continue;
     if (TOWER_KEYS.has(key) && m && m.recent.some((k) => TOWER_KEYS.has(k))) continue; // 같은 캣타워 묶음: 최근 3개 행동 안에 하나만 (M8-1, 설계 3.3)
-    if (s.slot.via && s.slot.via.some((v) => propOccupant(s.prop.id + ':' + v))) continue; // 올라갈 단(via)이 차 있으면 못 오른다 (mid 점유 중 top 불가, 3.1)
+    if (!a.clock && s.slot.via && s.slot.via.some((v) => propOccupant(s.prop.id + ':' + v))) continue; // 올라갈 단(via)이 차 있으면 못 오른다 (mid 점유 중 top 불가, 3.1)
     if (s.slot.mode === 'on' && a.kitten) continue; // 새끼는 높은 곳(본네트 0.58m·담 0.80m)에 못 오른다
-    const occ = propOccupant(s.key); if (occ && occ !== a) continue;
+    const occ = a.clock ? null : propOccupant(s.key); if (occ && occ !== a) continue; // 시계 대역(a.clock)은 실시간 점유를 읽지 않는다 (D-19: 입력은 시각·배치뿐, M26-3e)
     if (m && ((m.cool[s.key] || 0) > a.time || m.recent.includes(key))) continue;
     return s;
   }

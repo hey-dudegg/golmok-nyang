@@ -1,5 +1,6 @@
 // 선물 상자(M6-5) 브라우저 시험: 등장·배수·giftPeek·giftSniff·만료 T8·두 탭 일정 일치·누수. 단독 실행(node tests/props_gift.js)도 된다.
 // 항목은 [이름, 통과, 설명] 배열로 돌려준다.
+const { pinMascot } = require('./lib/common');
 async function giftTests(p, b, open, errs) {
   const out = []; const ok = (n, c, d) => out.push([n, !!c, d === undefined ? '' : String(d)]);
   const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -76,9 +77,10 @@ async function giftTests(p, b, open, errs) {
   // G9 누수: 놓기·만료 8회
   const mem = () => ev(() => new Promise((res) => { window.__advance(3); setTimeout(() => res(window.__app.s.renderer.info.memory.geometries), 900); }));
   await ev(() => { window.__props.Box.offset = 0; });
-  const gs = []; for (let i = 0; i < 8; i++) { await place({ id: 'gl' + i }); await mem(); await ev(() => window.__props.Box.set(null, 'expire')); await sleep(1500); await ev(() => window.__app.propsRemoveTick()); gs.push(await mem()); }
+  // 마스코트를 화면 가운데에 세운다(pinMascot, M26-3b): 가장자리에서 들어오면 누수 없이도 지오메트리 수가 오른다
+  const gs = [], xs = []; for (let i = 0; i < 8; i++) { await place({ id: 'gl' + i }); xs.push((await pinMascot(p)).toFixed(2)); await mem(); await ev(() => window.__props.Box.set(null, 'expire')); await sleep(1500); await ev(() => window.__app.propsRemoveTick()); gs.push(await mem()); xs[i] += '/' + (await ev(() => window.__app.mascot.x)).toFixed(2); }
   const h = gs.length >> 1, noLeak = Math.max(...gs.slice(h)) <= Math.max(...gs.slice(0, h)) + 3;
-  ok('G9 누수 0 (놓기·만료 8회 지오메트리 ' + gs.join(',') + ')', noLeak);
+  ok('G9 누수 0 (놓기·만료 8회 지오메트리 ' + gs.join(',') + ')', noLeak, 'mascot x ' + xs.join(','));
   // G10 어드민 오브젝트 구역 버튼 (M7-1): 놓기 -> 상태줄 이름·남은 시간·gift0 생김 -> 치우기 -> '상자 없음'·gift0 사라짐
   const p3 = await open(b, '?admin&props=1&still=2&pr=0.3&shells=2&hour=13#11', { width: 390, height: 800, errs, settle: 2000 });
   const adLine = () => p3.evaluate(() => { const e = document.getElementById('adBoxLine'); return e ? e.textContent : null; });

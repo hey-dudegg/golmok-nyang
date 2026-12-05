@@ -4,6 +4,7 @@ import { BOUNDS, STEP } from './behavior.js';
 import { pickSlot, pickApproach, PS, HOP, CRATE_TAIL } from './prop_common.js';
 import { WALL, propClaim, propOccupant, propSlots, slotWorld } from './props.js';
 import { clamp } from './util.js';
+import { detourVia } from './detour.js';
 
 const HIDE_NEAR = 3.0, FLEE_SPEED = 3.2;
 const lookFx = (a, t) => { if (Math.floor(t * 0.3) !== a._lk) { a._lk = Math.floor(t * 0.3); a.lookRandom(); } };
@@ -12,8 +13,11 @@ const startle = (r) => STEP.pose('crouch', r.range(0.35, 0.6), { eL: 0.85, eR: 0
 const hideCands = (a) => ['underHide', 'towerDen'].map((act) => ({ act, S: pickSlot(a, act, { as: 'fleeHide' }) })).filter((c) => c.S);
 
 // 상자 뛰쳐나오기 (M23-2b, 설계 3장): 상자 행동 끝맺음. HOP.bolt null=확률대로, 1=항상, 0=안 함
+// 달리기 한 구간: 출발 순간 자리에서 소품 모서리 우회점을 잡아 지난다(M26-3b: 직행이면 상자 앞벽을 스치며 목이 벽 면을 지남)
+const boltWalk = (p) => ({ start(a) { this.q = [...detourVia(a, p), p]; this.i = 0; this.t = 0; a.moveTo(this.q[0].x, this.q[0].z, FLEE_SPEED); },
+  tick(a, dt) { this.t += dt; if (a.arrived && ++this.i < this.q.length) a.moveTo(this.q[this.i].x, this.q[this.i].z, FLEE_SPEED); return (a.arrived && this.i >= this.q.length) || this.t > 14; } });
 const boltSteps = (a, r) => { const s = [STEP.track('crouch', r.range(0.4, 0.8), { pupil: 1, eL: 0.1, eR: 0.1, ...CRATE_TAIL }, { hp: [[0, 0], [0.15, -0.06], [0.3, 0]] }, { period: 0.3 }), PS.dismount(true)];
-  for (let i = r.int(2, 3); i > 0; i--) { const p = a.randomPoint(r, 2.4); s.push(STEP.walk(p.x, p.z, 3.2)); }
+  for (let i = r.int(2, 3); i > 0; i--) { const p = a.randomPoint(r, 2.4); s.push(boltWalk(p)); }
   return [...s, STEP.pose('stand', 0.6), STEP.pose('sit', 2)]; };
 export const crateExit = (a, r, pAdd = 0) => { const p = HOP.bolt ?? clamp(0.08 + a.p.playful * 0.3 + (a.kitten ? 0.15 : 0) + pAdd, 0, 0.55);
   return r() < p ? boltSteps(a, r) : [PS.dismount(false)]; };
@@ -29,7 +33,7 @@ const wallLie = (a, t) => { if (a.r() < 0.003) a.slowBlink(); };
 const END_GAP = 0.28;
 const wallPair = (a, S0) => { const S = S0 || (a.slot && a.slot.action === 'wallLoaf' && a.slot.state === 'on' ? a.slot.S : pickSlot(a, 'wallLoaf', { as: 'wallWalk' }));
   if (!S) return null; const T = propSlots('wallLoaf').find((q) => q.prop === S.prop && q.key !== S.key);
-  const o = T && propOccupant(T.key); return T && (!o || o === a) ? { S, T } : null; };
+  const o = T && !a.clock && propOccupant(T.key); return T && (!o || o === a) ? { S, T } : null; };
 const wallEnd = (S, sgn) => { const q = slotWorld(S.prop, { pos: [sgn * (WALL.l / 2 - END_GAP), 0], approach: [0, 0], y: WALL.h, id: 'end' }); return { x: clamp(q.x, BOUNDS.x0 + 0.05, BOUNDS.x1 - 0.05), z: clamp(q.z, BOUNDS.z0 + 0.05, BOUNDS.z1 - 0.05) }; };
 const switchTop = (a) => { const sl = a.slot; if (!sl || sl.state !== 'on' || !sl.extra || !sl.extra.length) return; // 지금 위치에 가까운 top 으로 a.slot 을 갈아탄다(나머지는 extra)
   const o = propSlots('wallLoaf').find((q) => q.prop === sl.S.prop && q.key === sl.extra[0]); if (!o) return;
