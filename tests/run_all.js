@@ -18,6 +18,7 @@ const ALL = [
   ['promo', 'm02c.js'],
   ['loadfail', 'load_fail.js'],
   ['feedback', 'feedback_ui.js'],
+  ['privacy_anon', 'privacy_anon_ui.js'],
   ['namesui', 'names_ui.js'],
   ['findcat', 'find_cat.js'],
   ['backdrop', 'backdrop.js'],

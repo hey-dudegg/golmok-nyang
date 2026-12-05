@@ -1,7 +1,11 @@
 -- 99_rollback.sql  (되돌리기. 평소에는 실행하지 않는다. 테스트 프로젝트를 처음 상태로 돌릴 때만)
--- 목적: 01~10 이 만든 것을 역순으로 지운다(08 삭제는 맨 앞).
+-- 목적: 01~12 이 만든 것을 역순으로 지운다(08 삭제는 맨 앞).
 -- 주의: members·bonds·posts·names2·app_config·admins 등의 데이터가 모두 사라진다. 익명·회원 계정(auth.users)은 지우지 않는다.
 --       버킷 captures 와 그 파일은 SQL 로 지울 수 없다(저장소가 막음). 필요하면 대시보드 Storage 에서 지운다.
+
+-- 12_reads (맨 앞의 맨 앞의 앞): 목록 읽기 함수 삭제
+drop function if exists public.board_list(int);
+drop function if exists public.names_list(text, int);
 
 -- 11_log (맨 앞의 맨 앞): 로그 함수·표(일일 교체 표 log_all_yymmdd·log_err_yymmdd 포함)·소금 표 삭제
 do $log$
