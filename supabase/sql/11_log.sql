@@ -100,6 +100,13 @@ begin
     v_uh := left(md5(auth.uid()::text || to_char(now() at time zone 'Asia/Seoul', 'YYYY-MM-DD') || coalesce(v_salt, '')), 8);
     select count(*) into v_n from public.log_all where uh = v_uh and ts > now() - interval '1 minute';
     if v_n >= 10 then return jsonb_build_object('ok', false, 'why', 'rate'); end if;
+    -- 시간당 한도(M26-7): 계정(uh)별 90건. 클라이언트 세션 상한 30건(LOG_SESSION_MAX)의 3배. 별도 표 없이 log_all 을 센다(하루 표라 계정 식별값이 남지 않는다)
+    select count(*) into v_n from public.log_all where uh = v_uh and ts > now() - interval '1 hour';
+    if v_n >= 90 then return jsonb_build_object('ok', false, 'why', 'rate'); end if;
+  else
+    -- 로그인 없는 호출은 uh 가 없어 계정별로 못 센다: 그 호출만 모아 분당 60건(검사 SQL 이 uid 없이 20여 번 부르므로 여유)
+    select count(*) into v_n from public.log_all where uh is null and ts > now() - interval '1 minute';
+    if v_n >= 60 then return jsonb_build_object('ok', false, 'why', 'rate'); end if;
   end if;
   select count(*) into v_n from public.log_all where ts > now() - interval '1 minute';
   if v_n >= 120 or (v_n >= 100 and v_lvl <> 'error') then return jsonb_build_object('ok', false, 'why', 'rate'); end if;

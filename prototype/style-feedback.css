@@ -54,3 +54,7 @@
 .pv-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 .pv-head h3 { margin: 0; }
 .pv-close { min-height: 40px; padding: 0 14px; }
+.pv-anon { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; margin: 2px 0 6px; }
+.pv-anon-num { font-size: 15px; letter-spacing: 1px; padding: 2px 8px; background: rgba(0,0,0,.06); border-radius: 8px; user-select: all; word-break: break-all; }
+.pv-copy { min-height: 36px; padding: 0 12px; }
+.pv-anon-msg { flex-basis: 100%; font-size: 12px; color: var(--muted); }

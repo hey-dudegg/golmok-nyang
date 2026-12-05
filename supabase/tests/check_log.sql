@@ -149,6 +149,7 @@ begin
     perform gn_test.back();
     perform gn_test.denied('11 anon 역할 rotate_logs 거부', 'set local role anon; select public.rotate_logs()');
     perform gn_test.back();
+    perform gn_test.eq('11 log_write 시간당 한도(90) 포함', $$select (pg_get_functiondef('public.log_write(jsonb)'::regprocedure) like '%interval ''1 hour''%' and pg_get_functiondef('public.log_write(jsonb)'::regprocedure) like '%>= 90%')::text$$, 'true');
     perform gn_test.allowed('11 anon 역할 log_write 허용', $$set local role anon; select public.log_write('{"msg":"anon"}'::jsonb)$$);
     perform gn_test.back();
     perform gn_test.as_user('adm1', false);

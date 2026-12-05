@@ -1,10 +1,25 @@
 // 개인정보 안내 팝업과 첫 방문 알림줄 (M1-4). 글은 모두 h()의 text 로 넣는다(innerHTML 금지)
-import { PRIVACY_NOTICE, PRIVACY_SECTIONS, PRIVACY_VERSION } from '../core/privacy_text.js';
+import { anonShort, PRIVACY_ANON, PRIVACY_NOTICE, PRIVACY_SECTIONS, PRIVACY_VERSION } from '../core/privacy_text.js';
+import { Caps } from '../adapters/caps.js';
 import { store } from '../adapters/store.js';
 import { h, openScrim } from './dom.js';
 import { openFeedback } from './feedback.js';
 
 let closeOpen = null;
+
+// 익명 번호(앞 8자리)와 복사 버튼. 세션이 없으면 안내 문구와 비활성 버튼. 클립보드가 막히면 번호를 선택해 준다
+function anonRow() {
+  const code = anonShort(Caps.uid);
+  const num = h('code', { class: 'pv-anon-num', id: 'pvAnon', text: code || PRIVACY_ANON.none });
+  const msg = h('span', { class: 'pv-anon-msg', role: 'status' });
+  const btn = h('button', { type: 'button', class: 'btn ghost pv-copy', text: PRIVACY_ANON.copy, disabled: code ? null : 'true', onclick: async () => {
+    try { await navigator.clipboard.writeText(code); msg.textContent = PRIVACY_ANON.copied; } catch (e) {
+      msg.textContent = PRIVACY_ANON.copyFail;
+      try { const r = document.createRange(); r.selectNodeContents(num); const sel = getSelection(); sel.removeAllRanges(); sel.addRange(r); } catch (e2) {}
+    }
+  } });
+  return h('div', { class: 'pv-anon' }, h('span', { text: PRIVACY_ANON.label + ' ' }), num, btn, msg);
+}
 
 export function openPrivacy(app, opts = {}) {
   if (closeOpen) return closeOpen;
@@ -13,6 +28,7 @@ export function openPrivacy(app, opts = {}) {
   const body = PRIVACY_SECTIONS.map((s) => h('section', { class: 'pv-sec' },
     h('h4', { text: s.title }),
     ...s.lines.map((t) => h('p', { text: t })),
+    s.anon ? anonRow() : null,
     s.action === 'feedback' ? h('button', { type: 'button', class: 'btn ghost pv-fb', text: '의견 보내기 열기', onclick: () => { close(); openFeedback(app, { opener }); } }) : null));
   const closeBtn = h('button', { type: 'button', class: 'btn ghost pv-close', text: '닫기', onclick: () => close() });
   const sheet = h('div', { class: 'sheet pvsheet', tabindex: '-1' },
