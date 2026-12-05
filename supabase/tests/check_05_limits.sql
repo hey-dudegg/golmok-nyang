@@ -17,6 +17,9 @@ begin
   $$ insert into gn_test.res (name, result) values (p_name, case when p_ok then 'PASS' else 'FAIL' end) $$;
   create function gn_test.uid(p_who text) returns uuid language sql stable security definer set search_path = '' as
   $$ select uid from gn_test.ids where who = p_who $$;
+  -- 열 권한 회수(D-132) 뒤에도 본인 글 id 를 찾도록 소유자 권한 도우미를 둔다
+  create function gn_test.post_of(p_who text) returns uuid language sql stable security definer set search_path = '' as
+  $$ select id from public.posts where uid = gn_test.uid(p_who) order by created_at limit 1 $$;
   -- 로그인 흉내 / 되돌리기 (호출자 권한)
   create function gn_test.as_user(p_who text, p_anon boolean) returns void language plpgsql as $$
   begin
@@ -102,7 +105,7 @@ begin
   update public.app_config set value = '{"post":{"gap_s":30,"per10m":3,"per1h":6,"dup_h":24},"comment":{"gap_s":10,"per10m":10,"per1h":30,"dup_h":1},"name":{"gap_s":5,"per10m":10,"per1h":20},"nick":{"per1h":3}}' where key = 'limits';
   perform gn_test.as_user('mem1', false);
   perform gn_test.raises('05 재개: 글에 링크 거부', format($$insert into public.posts (uid, body) values (%L, 'http://x.invalid')$$, gn_test.uid('mem1')), 'filter_url');
-  perform gn_test.raises('05 재개: 댓글에 연락처 거부', $$insert into public.post_comments (post_id, uid, body) select id, uid, '010-1234-5678' from public.posts where uid = gn_test.uid('mem1') limit 1$$, 'filter_contact');
+  perform gn_test.raises('05 재개: 댓글에 연락처 거부', $$insert into public.post_comments (post_id, uid, body) select id, gn_test.uid('mem1'), '010-1234-5678' from public.posts where id = gn_test.post_of('mem1') limit 1$$, 'filter_contact');
   perform gn_test.raises('05 재개: 글 간격 거부(30초)', format($$insert into public.posts (uid, body) values (%L, 'next')$$, gn_test.uid('mem1')), 'rate_limit');
   perform gn_test.back();
   update public.app_config set value = '{"post":{"gap_s":0,"per10m":1000,"per1h":1000,"dup_h":24},"comment":{"gap_s":0,"per10m":1000,"per1h":1000,"dup_h":1}}' where key = 'limits';

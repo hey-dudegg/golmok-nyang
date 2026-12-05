@@ -1,6 +1,6 @@
 -- 12_reads.sql  (실행 순서 12, 설계 익명번호_숨김_설계.md 3장, D-132)
 -- 목적: 게시판·이름 목록 읽기 함수 board_list·names_list. 결과에 uid 는 내보내지 않고 내 것이면 mine:true 만 낸다.
---       (uid 열 select 회수는 다음 조각에서 03·04 의 grant 로 한다. 이 파일은 추가만이라 기존 읽기·권한에 영향 없음)
+--       (uid 열 읽기 권한은 03·04 의 열 단위 grant 로 거둔다(D-132). 이 파일 끝의 항목이 확인한다. 이 표들은 supabase_realtime publication 에 넣지 않는다)
 -- 선행: 01_base(is_admin)·03_board·04_names. create or replace + revoke/grant 라 다시 실행해도 안전하다.
 -- 규칙: 조건은 표 정책과 같게 다시 쓴다. 게시판·이름 표를 supabase_realtime publication 에 넣지 않는다(열 권한 적용 여부 미확인).
 

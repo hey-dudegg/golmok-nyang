@@ -130,6 +130,33 @@ begin
     perform gn_test.back();
   end if;
 
+  -- ===== [12] uid 열 읽기 권한 회수(D-132): 03·04 의 열 단위 grant. 함수 유무와 무관 =====
+  perform gn_test.as_user('mem1', false);
+  perform gn_test.denied('12 회원이 posts.uid 읽기 거부', $$select uid from public.posts$$);
+  perform gn_test.denied('12 회원이 post_comments.uid 읽기 거부', $$select uid from public.post_comments$$);
+  perform gn_test.denied('12 회원이 names2.uid 읽기 거부', $$select uid from public.names2$$);
+  perform gn_test.denied('12 회원이 post_likes.uid 읽기 거부', $$select uid from public.post_likes$$);
+  perform gn_test.denied('12 회원이 select * from posts 거부(uid 열 포함)', $$select * from public.posts$$);
+  perform gn_test.allowed('12 회원이 posts 의 id·body 읽기 허용', $$select id, body from public.posts$$);
+  perform gn_test.allowed('12 회원이 names2 의 id·name 읽기 허용', $$select id, name from public.names2$$);
+  perform gn_test.allowed('12 회원이 post_likes.post_id 읽기 허용(취소 WHERE 용)', $$select post_id from public.post_likes$$);
+  perform gn_test.back();
+  perform gn_test.as_user('anon1', true);
+  perform gn_test.denied('12 익명 계정이 posts.uid 읽기 거부', $$select uid from public.posts$$);
+  perform gn_test.denied('12 익명 계정이 names2.uid 읽기 거부', $$select uid from public.names2$$);
+  perform gn_test.denied('12 익명 계정이 post_comments.uid 읽기 거부', $$select uid from public.post_comments$$);
+  perform gn_test.back();
+  -- 로그인 안 한 요청(anon 역할)
+  begin
+    execute 'set local role anon';
+    perform gn_test.denied('12 anon 이 posts.uid 읽기 거부', $$select uid from public.posts$$);
+    perform gn_test.denied('12 anon 이 post_comments.uid 읽기 거부', $$select uid from public.post_comments$$);
+    perform gn_test.denied('12 anon 이 names2.uid 읽기 거부', $$select uid from public.names2$$);
+    perform gn_test.denied('12 anon 이 post_likes 읽기 거부', $$select post_id from public.post_likes$$);
+    perform gn_test.allowed('12 anon 이 posts 의 id·body 읽기 허용', $$select id, body from public.posts$$);
+    execute 'reset role';
+  end;
+
 
 
   -- 결과를 변수로 옮긴 뒤 일부러 오류를 내 위의 모든 변경을 되돌린다

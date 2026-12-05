@@ -17,6 +17,9 @@ begin
   $$ insert into gn_test.res (name, result) values (p_name, case when p_ok then 'PASS' else 'FAIL' end) $$;
   create function gn_test.uid(p_who text) returns uuid language sql stable security definer set search_path = '' as
   $$ select uid from gn_test.ids where who = p_who $$;
+  -- 열 권한 회수(D-132) 뒤에도 본인 글 id 를 찾도록 소유자 권한 도우미를 둔다
+  create function gn_test.post_of(p_who text) returns uuid language sql stable security definer set search_path = '' as
+  $$ select id from public.posts where uid = gn_test.uid(p_who) order by created_at limit 1 $$;
   -- 로그인 흉내 / 되돌리기 (호출자 권한)
   create function gn_test.as_user(p_who text, p_anon boolean) returns void language plpgsql as $$
   begin
@@ -83,12 +86,12 @@ begin
   perform gn_test.back();
   perform gn_test.as_user('mem1', false);
   perform gn_test.allowed('03 켬: 회원 글쓰기 허용', format($$insert into public.posts (uid, body) values (%L, 'hello')$$, gn_test.uid('mem1')));
-  perform gn_test.eq('03 서버가 정한 열(nick·status·img)', $$select nick || '/' || status || '/' || coalesce(img, '-') from public.posts where uid = gn_test.uid('mem1')$$, 'new/ok/-');
+  perform gn_test.eq('03 서버가 정한 열(nick·status·img)', $$select nick || '/' || status || '/' || coalesce(img, '-') from public.posts where id = gn_test.post_of('mem1')$$, 'new/ok/-');
   perform gn_test.denied('03 남의 uid 로 글쓰기 거부', format($$insert into public.posts (uid, body) values (%L, 'x')$$, gn_test.uid('anon1')));
   perform gn_test.denied('03 status 직접 지정 거부', format($$insert into public.posts (uid, body, status) values (%L, 'x', 'ok')$$, gn_test.uid('mem1')));
   perform gn_test.denied('03 img 직접 지정 거부', format($$insert into public.posts (uid, body, img) values (%L, 'x', 'a/b.webp')$$, gn_test.uid('mem1')));
   perform gn_test.denied('03 본문 501자 거부', format($$insert into public.posts (uid, body) values (%L, repeat('a', 501))$$, gn_test.uid('mem1')));
-  perform gn_test.allowed('03 켬: 회원 댓글 허용', format($$insert into public.post_comments (post_id, uid, body) select id, uid, 'c1' from public.posts where uid = %L limit 1$$, gn_test.uid('mem1')));
+  perform gn_test.allowed('03 켬: 회원 댓글 허용', format($$insert into public.post_comments (post_id, uid, body) select id, gn_test.uid('mem1'), 'c1' from public.posts where id = %L limit 1$$, gn_test.post_of('mem1')));
   perform gn_test.eq('03 댓글 nick 은 서버가', $$select nick from public.post_comments limit 1$$, 'new');
   perform gn_test.back();
   update public.app_config set value = '{"login":false,"board_write":false,"names_anon":true}' where key = 'features';
@@ -107,7 +110,7 @@ begin
     delete from public.post_comments where true; get diagnostics n = row_count;
     if n > 0 then return; end if; raise exception 'no rows'; end $d$ $q$);
   perform gn_test.denied('03 글 직접 수정 거부', $$update public.posts set body = 'hack' where true$$);
-  perform gn_test.allowed('03 좋아요 취소 허용', $$delete from public.post_likes where uid = gn_test.uid('anon1')$$);
+  perform gn_test.allowed('03 좋아요 취소 허용', $$delete from public.post_likes where post_id = (select id from public.posts limit 1)$$);
   perform gn_test.back();
   -- 숨김 글은 작성자·어드민에게만 보인다
   update public.posts set status = 'hidden';

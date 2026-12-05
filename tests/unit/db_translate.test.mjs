@@ -13,21 +13,36 @@ const snap = (db, path) => new Promise((res, rej) => { const off = db.collection
 const T0 = '2026-11-01T00:00:00Z', T1 = '2026-11-02T00:00:00Z';
 const P = { pollMs: 1e6 };
 
-test('posts 읽기: likes·comments 를 옛 모양으로 합치고 그림은 공개 주소로, 숨김 댓글은 뺀다', async () => {
-  const { client, calls } = makeFake({ tables: { posts: [
-    { id: 'p1', uid: 'u1', nick: '삼청동집사', legacy_author: null, body: '안녕', img: 'u1/p1.webp', status: 'ok', created_at: T0,
-      post_likes: [{ uid: 'a' }, { uid: 'b' }], post_comments: [{ id: 'c1', uid: 'a', nick: '이웃', body: '댓글', status: 'ok', created_at: T1 }, { id: 'c2', uid: 'b', nick: 'x', body: '숨김', status: 'hidden', created_at: T1 }] },
-    { id: 'p2', uid: null, nick: '', legacy_author: '옛작성자', body: '옛글', img: null, status: 'ok', created_at: T1, post_likes: [], post_comments: [] },
-    { id: 'p3', uid: 'u2', nick: 'n', body: '숨김글', status: 'hidden', created_at: T1 },
+test('posts 읽기(board_list): mine 이면 내 uid, 남의 uid 는 값이 없고, likes 는 개수, 그림은 공개 주소', async () => {
+  const { client, calls } = makeFake({ rpc: { board_list: () => [
+    { id: 'p1', nick: '삼청동집사', legacy_author: null, body: '안녕', img: 'u1/p1.webp', created_at: T0, mine: true, likes: 3, liked: true,
+      comments: [{ id: 'c1', nick: '이웃', legacy_author: null, body: '댓글', created_at: T1, mine: false }, { id: 'c2', nick: '', legacy_author: '옛', body: '내댓', created_at: T1, mine: true }] },
+    { id: 'p2', nick: '', legacy_author: '옛작성자', body: '옛글', img: null, created_at: T1, mine: false, likes: 0, liked: false, comments: [] },
   ] } });
   const list = await snap(createDb(client, P), 'posts');
-  assert.deepEqual(list.map((p) => p.id), ['p2', 'p1']); // 최신순, status ok 만
-  const p1 = list[1];
-  assert.equal(p1.text, '안녕'); assert.equal(p1.nick, '삼청동집사'); assert.equal(p1.img, 'https://files.invalid/captures/u1/p1.webp');
-  assert.deepEqual(p1.likes, { a: true, b: true }); assert.deepEqual(Object.keys(p1.comments), ['c1']);
-  assert.deepEqual(p1.comments.c1, { uid: 'a', nick: '이웃', text: '댓글', at: Date.parse(T1) }); assert.equal(p1.createdAt, Date.parse(T0));
-  assert.equal(list[0].nick, '옛작성자'); assert.equal(list[0].img, null);
-  assert.deepEqual(calls[0].filters, [['status', 'ok']]); assert.equal(calls[0].limit, 60);
+  assert.deepEqual(calls[0], { rpc: 'board_list', args: { p_limit: 60 } });
+  assert.deepEqual(list.map((p) => p.id), ['p1', 'p2']);
+  const p1 = list[0];
+  assert.equal(p1.text, '안녕'); assert.equal(p1.uid, 'me'); assert.equal(p1.img, 'https://files.invalid/captures/u1/p1.webp'); assert.equal(p1.createdAt, Date.parse(T0));
+  assert.equal(Object.values(p1.likes).filter(Boolean).length, 3); assert.equal(p1.likes.me, true);
+  assert.deepEqual(p1.comments.c1, { uid: null, nick: '이웃', text: '댓글', at: Date.parse(T1) }); assert.equal(p1.comments.c2.uid, 'me'); assert.equal(p1.comments.c2.nick, '옛');
+  assert.equal(list[1].uid, null); assert.equal(list[1].nick, '옛작성자'); assert.equal(list[1].img, null); assert.deepEqual(list[1].likes, {});
+  // 세션이 없으면 mine 이어도 uid 는 비어 있다(내 번호를 모름)
+  const out = makeFake({ user: null, rpc: { board_list: () => [{ id: 'p', nick: 'n', body: 'b', created_at: T0, mine: true, likes: 1, liked: false, comments: [] }] } });
+  const l2 = await snap(createDb(out.client, P), 'posts'); assert.equal(l2[0].uid, null); assert.equal(Object.keys(l2[0].likes).length, 1);
+});
+
+test('uid 숨김(D-132): 어댑터는 board_list·names_list 만 읽고 uid 열·끼워 읽기를 쓰지 않으며 결과에 내 번호 외 값이 없다', async () => {
+  const fsm = await import('node:fs');
+  const src = fsm.readFileSync(new URL('../../prototype/src/adapters/supabase_db.js', import.meta.url), 'utf8');
+  for (const bad of ['post_likes(uid)', 'name_votes(uid', ".eq('post_id', id).eq('uid'", ',uid,']) assert.equal(src.includes(bad), false, bad);
+  const { client, calls } = makeFake({ rpc: {
+    board_list: () => [{ id: 'p1', nick: 'a', body: 'b', created_at: T0, mine: false, likes: 2, liked: false, comments: [{ id: 'c', nick: 'x', body: 'y', created_at: T1, mine: false }] }],
+    names_list: () => [{ id: 'n1', region: '11', name: '치즈', nick: '', up: 2, down: 0, status: 'ok', created_at: T0, mine: false, my_vote: null }] } });
+  const db = createDb(client, P);
+  const all = JSON.stringify([await snap(db, 'posts'), await snap(db, 'names2/11/list')]);
+  assert.equal(/"uid":"(?!me")/.test(all), false); assert.equal(all.includes('"uid":"me"'), false);
+  assert.equal(calls.some((c) => c.table), false); // 표 직접 읽기 없음
 });
 
 test('좋아요: 켜면 post_likes insert, 끄면 delete, 남의 uid 는 건드리지 않고, 중복은 넘어간다', async () => {
@@ -36,7 +51,7 @@ test('좋아요: 켜면 post_likes insert, 끄면 delete, 남의 uid 는 건드�
   await db.doc('posts/p1').update({ likes: { me: true, other: true } });
   assert.deepEqual(calls.filter((c) => c.table === 'post_likes').map((c) => [c.op, c.payload]), [['insert', { post_id: 'p1', uid: 'me' }]]);
   await db.doc('posts/p1').update({ likes: { me: false } });
-  const del = calls.find((c) => c.op === 'delete'); assert.equal(del.table, 'post_likes'); assert.deepEqual(del.filters, [['post_id', 'p1'], ['uid', 'me']]);
+  const del = calls.find((c) => c.op === 'delete'); assert.equal(del.table, 'post_likes'); assert.deepEqual(del.filters, [['post_id', 'p1']]); // 본인 행만 지워지도록 서버 정책이 제한
   const dup = makeFake({ fail: { 'post_likes:insert': { code: '23505', message: 'duplicate key' } } });
   await createDb(dup.client, P).doc('posts/p1').update({ likes: { me: true } }); // 오류 없이 끝
 });
@@ -82,20 +97,18 @@ test('댓글 insert 와 글 삭제(그림 먼저)', async () => {
   assert.deepEqual(calls[iRemove].remove, ['me/p1.jpg']); assert.ok(iRemove > -1 && iRemove < iDelete);
 });
 
-test('names2 읽기: 표 개수를 up·down 맵으로, 내 표 표시, 내려간 이름은 gone', async () => {
-  const rows = [
-    { id: 'n1', region: '11', name: '치즈', uid: 'u1', nick: null, up: 3, down: 1, status: 'ok', created_at: T0, name_votes: [{ uid: 'me', vote: 'up' }, { uid: 'zz', vote: 'down' }] },
-    { id: 'n2', region: '11', name: '고등어', uid: 'u2', nick: '회원', up: 0, down: 2, status: 'removed', created_at: T1, name_votes: [] },
-    { id: 'n3', region: '26', name: '다른지역', uid: 'u3', up: 1, down: 0, status: 'ok', created_at: T1 },
-  ];
-  const { client, calls } = makeFake({ tables: { names2: rows } });
+test('names2 읽기(names_list): 개수를 up·down 맵으로, 내 표 표시, 내 제안만 uid, 내려간 이름은 gone', async () => {
+  const { client, calls } = makeFake({ rpc: { names_list: () => [
+    { id: 'n1', region: '11', name: '치즈', nick: null, up: 3, down: 1, status: 'ok', created_at: T0, mine: false, my_vote: 'up' },
+    { id: 'n2', region: '11', name: '고등어', nick: '회원', up: 0, down: 2, status: 'removed', created_at: T1, mine: true, my_vote: null },
+  ] } });
   const list = await snap(createDb(client, P), 'names2/11/list');
-  assert.deepEqual(list.map((n) => n.id), ['n1', 'n2']); assert.deepEqual(calls[0].filters, [['region', '11']]);
+  assert.deepEqual(list.map((n) => n.id), ['n1', 'n2']); assert.deepEqual(calls[0], { rpc: 'names_list', args: { p_region: '11', p_limit: 60 } });
   const n1 = list[0];
   assert.equal(Object.values(n1.up).filter(Boolean).length, 3); assert.equal(n1.up.me, true);
   assert.equal(Object.values(n1.down).filter(Boolean).length, 1); assert.equal(n1.down.me, undefined);
-  assert.equal(n1.nick, ''); assert.deepEqual(n1.rep, {}); assert.equal(n1.gone, undefined);
-  assert.equal(list[1].gone, true); assert.equal(list[1].nick, '회원');
+  assert.equal(n1.nick, ''); assert.deepEqual(n1.rep, {}); assert.equal(n1.gone, undefined); assert.equal(n1.uid, null);
+  assert.equal(list[1].gone, true); assert.equal(list[1].nick, '회원'); assert.equal(list[1].uid, 'me');
 });
 
 test('이름 투표·신고·제안 번역: name_vote 는 내 표 종류로, 취소는 지금 표를 보고, 중복 제안은 dup', async () => {
@@ -131,13 +144,13 @@ test('admin_kv·members·모르는 경로', async () => {
 });
 
 test('다시 읽기: 처음 한 번, 주기마다, 내 쓰기 뒤, 해제하면 멈춘다', async () => {
-  const { client, calls } = makeFake({ tables: { posts: [] } });
+  const { client, calls } = makeFake({ rpc: { board_list: () => [] } });
   const db = createDb(client, { pollMs: 25 });
   let n = 0; const off = db.collection('posts').limit(60).onSnapshot(() => { n++; });
   await new Promise((r) => setTimeout(r, 120)); assert.ok(n >= 3, '처음+주기 읽기 ' + n);
   const before = n; await db.doc('posts/p1').update({ likes: { me: true } }); assert.ok(n > before, '쓰기 뒤 바로 다시 읽음');
   off(); const after = n; await new Promise((r) => setTimeout(r, 80)); assert.equal(n, after);
-  assert.ok(calls.some((c) => c.table === 'posts' && c.op === 'select'));
+  assert.ok(calls.some((c) => c.rpc === 'board_list'));
 });
 
 test('캡쳐 규격: 긴 변 960, WebP 0.8 시작, 120KB 넘으면 품질을 낮추고, JPEG 대체, 끝내 넘으면 null', async () => {

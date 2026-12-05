@@ -17,6 +17,9 @@ begin
   $$ insert into gn_test.res (name, result) values (p_name, case when p_ok then 'PASS' else 'FAIL' end) $$;
   create function gn_test.uid(p_who text) returns uuid language sql stable security definer set search_path = '' as
   $$ select uid from gn_test.ids where who = p_who $$;
+  -- 열 권한 회수(D-132) 뒤에도 본인 글 id 를 찾도록 소유자 권한 도우미를 둔다
+  create function gn_test.post_of(p_who text) returns uuid language sql stable security definer set search_path = '' as
+  $$ select id from public.posts where uid = gn_test.uid(p_who) order by created_at limit 1 $$;
   -- 로그인 흉내 / 되돌리기 (호출자 권한)
   create function gn_test.as_user(p_who text, p_anon boolean) returns void language plpgsql as $$
   begin
@@ -91,7 +94,7 @@ begin
   perform gn_test.raises('05 익명 mod_remove 거부', $$select public.mod_remove('name', gen_random_uuid())$$, 'need_admin');
   perform gn_test.back();
   perform gn_test.as_user('mem1', false);
-  perform gn_test.allowed('05 회원이 자기 글 신고는 조용히 무시', $$select public.report('post', id) from public.posts where uid = gn_test.uid('mem1') limit 1$$);
+  perform gn_test.allowed('05 회원이 자기 글 신고는 조용히 무시', $$select public.report('post', id) from public.posts where id = gn_test.post_of('mem1') limit 1$$);
   perform gn_test.back();
   -- 익명 3명이 이름 신고 -> 3번째에 숨김. 중복은 무시
   perform gn_test.as_user('rp1', true);

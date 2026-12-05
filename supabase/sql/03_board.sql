@@ -33,7 +33,11 @@ alter table public.post_likes enable row level security;
 
 -- 표 권한: 모두 거두고 필요한 것만. 서버가 정하는 열(nick·img·status·시각)은 클라이언트가 넣을 수 없다.
 revoke all on public.posts, public.post_comments, public.post_likes from anon, authenticated;
-grant select on public.posts, public.post_comments, public.post_likes to anon, authenticated;
+-- 작성자 uid 열은 읽기 권한을 주지 않는다(D-132). 목록은 12_reads 의 board_list 로 읽는다. 다시 실행해도 같게 먼저 표 전체 select 를 거둔다.
+revoke select on public.posts, public.post_comments, public.post_likes from anon, authenticated;
+grant select (id, legacy_author, nick, body, img, status, hidden_at, created_at) on public.posts to anon, authenticated;
+grant select (id, post_id, legacy_author, nick, body, status, hidden_at, created_at) on public.post_comments to anon, authenticated;
+grant select (post_id) on public.post_likes to authenticated;   -- 취소 delete 의 WHERE 용. 익명(anon 역할)은 없음
 grant insert (uid, body) on public.posts to authenticated;
 grant insert (post_id, uid, body) on public.post_comments to authenticated;
 grant insert (post_id, uid) on public.post_likes to authenticated;

@@ -42,25 +42,26 @@ export function createDb(client, opts = {}) {
   const mkDoc = (id, data) => ({ id, data: () => data });
 
   // ── 읽기 ──
+  // 작성자 uid 는 서버가 내보내지 않는다(D-132). 서버가 알려 주는 mine 이 참이면 내 uid 로 채워 화면의 비교(uid === 내 uid)가 그대로 동작한다
   async function readPosts(limit) {
-    const rows = ok(await client.from('posts').select('id,uid,nick,legacy_author,body,img,status,created_at,post_likes(uid),post_comments(id,uid,nick,legacy_author,body,status,created_at)')
-      .eq('status', 'ok').order('created_at', { ascending: false }).limit(limit)) || [];
+    const meId = await session();
+    const rows = ok(await client.rpc('board_list', { p_limit: limit })) || [];
     return rows.map((r) => {
-      const likes = {}; for (const l of r.post_likes || []) likes[l.uid] = true;
+      const likes = {}; if (r.liked && meId) likes[meId] = true;
+      for (let i = 0; i < (r.likes | 0) - (r.liked && meId ? 1 : 0); i++) likes['_l' + i] = true; // 남의 좋아요는 개수만(자리표시)
       const comments = {};
-      for (const c of r.post_comments || []) if (c.status === 'ok') comments[c.id] = { uid: c.uid, nick: c.nick || c.legacy_author || '이웃', text: c.body, at: ms(c.created_at) };
-      return mkDoc(r.id, { uid: r.uid, nick: r.nick || r.legacy_author || '이웃', text: r.body, img: r.img ? pub(r.img) : null, createdAt: ms(r.created_at), likes, comments });
+      for (const c of r.comments || []) comments[c.id] = { uid: c.mine ? meId : null, nick: c.nick || c.legacy_author || '이웃', text: c.body, at: ms(c.created_at) };
+      return mkDoc(r.id, { uid: r.mine ? meId : null, nick: r.nick || r.legacy_author || '이웃', text: r.body, img: r.img ? pub(r.img) : null, createdAt: ms(r.created_at), likes, comments });
     });
   }
   async function readNames(code, limit) {
     const meId = await session();
-    const rows = ok(await client.from('names2').select('id,region,name,uid,nick,up,down,status,created_at,name_votes(uid,vote)')
-      .eq('region', code).order('created_at', { ascending: true }).limit(limit)) || [];
+    const rows = ok(await client.rpc('names_list', { p_region: code, p_limit: limit })) || [];
     return rows.map((r) => {
-      const mine = ((r.name_votes || []).find((v) => v.uid === meId) || {}).vote;
+      const mine = r.my_vote || undefined;
       // 남의 표는 서버가 알려 주지 않는다(개수만). 화면은 맵의 참 값 개수를 세므로 개수만큼 자리표시 키를 채운다
       const fill = (kind, n) => { const m = {}; if (mine === kind && meId) m[meId] = true; for (let i = 0; i < n - (mine === kind ? 1 : 0); i++) m['_' + kind[0] + i] = true; return m; };
-      const d = { name: r.name, uid: r.uid, nick: r.nick || '', createdAt: ms(r.created_at), up: fill('up', r.up | 0), down: fill('down', r.down | 0), rep: {} };
+      const d = { name: r.name, uid: r.mine ? meId : null, nick: r.nick || '', createdAt: ms(r.created_at), up: fill('up', r.up | 0), down: fill('down', r.down | 0), rep: {} };
       if (r.status !== 'ok') d.gone = true;
       return mkDoc(r.id, d);
     });
@@ -85,7 +86,7 @@ export function createDb(client, opts = {}) {
     for (const [who, on] of Object.entries(f.likes || {})) {
       if (who !== uid) continue; // 남의 좋아요는 만지지 않는다(서버도 막음)
       if (on) { const r = await client.from('post_likes').insert({ post_id: id, uid }); if (r && r.error && toError(r.error).code !== 'dup') throw toError(r.error); }
-      else ok(await client.from('post_likes').delete().eq('post_id', id).eq('uid', uid));
+      else ok(await client.from('post_likes').delete().eq('post_id', id)); // 본인 행만 지워진다(정책 likes_delete)
     }
     if (f.rep && f.rep[uid]) ok(await client.rpc('report', { p_kind: 'post', p_target: id })); // 게시판 신고는 회원 전용(서버가 거부). 화면 버튼은 로그인 재개 때(D-82)
     for (const c of Object.values(f.comments || {})) ok(await client.from('post_comments').insert({ post_id: id, uid, body: String(c.text || '') }));

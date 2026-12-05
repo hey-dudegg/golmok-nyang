@@ -29,7 +29,8 @@ revoke all on public.name_vote_log from anon, authenticated;
 alter table public.names2 enable row level security;
 alter table public.name_votes enable row level security;
 revoke all on public.names2, public.name_votes from anon, authenticated;
-grant select on public.names2 to anon, authenticated;
+revoke select on public.names2 from anon, authenticated;   -- uid 열은 읽기 권한 없음(D-132). 목록은 12_reads 의 names_list
+grant select (id, region, name, legacy_author, nick, up, down, status, hidden_at, created_at) on public.names2 to anon, authenticated;
 grant insert (region, name, uid) on public.names2 to authenticated;
 grant select on public.name_votes to authenticated;      -- 본인 표만 보인다(정책). 쓰기는 RPC 로만
 
