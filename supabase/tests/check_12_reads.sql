@@ -74,8 +74,8 @@ begin
     -- 정적: 존재·definer·search_path·권한
     perform gn_test.eq('12 board_list security definer', $$select prosecdef::text from pg_proc where oid = 'public.board_list(integer)'::regprocedure$$, 'true');
     perform gn_test.eq('12 names_list security definer', $$select prosecdef::text from pg_proc where oid = 'public.names_list(text,integer)'::regprocedure$$, 'true');
-    perform gn_test.eq('12 board_list search_path 고정', $$select (proconfig::text like '%search_path=""%')::text from pg_proc where oid = 'public.board_list(integer)'::regprocedure$$, 'true');
-    perform gn_test.eq('12 names_list search_path 고정', $$select (proconfig::text like '%search_path=""%')::text from pg_proc where oid = 'public.names_list(text,integer)'::regprocedure$$, 'true');
+    perform gn_test.eq('12 board_list search_path 고정', $$select ('search_path=""' = any(proconfig))::text from pg_proc where oid = 'public.board_list(integer)'::regprocedure$$, 'true');
+    perform gn_test.eq('12 names_list search_path 고정', $$select ('search_path=""' = any(proconfig))::text from pg_proc where oid = 'public.names_list(text,integer)'::regprocedure$$, 'true');
     perform gn_test.eq('12 board_list anon 실행 가능', $$select has_function_privilege('anon', 'public.board_list(integer)', 'execute')::text$$, 'true');
     perform gn_test.eq('12 names_list anon 실행 가능', $$select has_function_privilege('anon', 'public.names_list(text,integer)', 'execute')::text$$, 'true');
 
@@ -112,6 +112,20 @@ begin
     perform gn_test.back();
     perform gn_test.as_user('mem1', false);
     perform gn_test.eq('12 board_list likes 는 mem1 에게도 1', $$select b->>'likes' from jsonb_array_elements(public.board_list()) b where b->>'body' = 'hello12'$$, '1');
+    perform gn_test.back();
+
+    -- 그림 있는 글: 경로에 uid 없음(D-134)
+    perform gn_test.as_user('mem1', false);
+    insert into storage.objects (bucket_id, name) select 'captures', 'p/' || id::text || '.webp' from public.posts where body = 'hello12';
+    perform public.post_attach(id) from public.posts where body = 'hello12';
+    perform gn_test.back();
+    perform gn_test.as_user('mem1', false);
+    perform gn_test.eq('12 board_list 그림 경로 p/ 로 시작(작성자)', $$select (b->>'img' like 'p/%')::text from jsonb_array_elements(public.board_list()) b where b->>'body' = 'hello12'$$, 'true');
+    perform gn_test.eq('12 board_list 그림 글 uid 키·값 없음(작성자)', format($$select (public.board_list()::text like '%%"uid"%%' or public.board_list()::text like %L)::text$$, '%' || gn_test.uid('mem1')::text || '%'), 'false');
+    perform gn_test.back();
+    perform gn_test.as_user('anon1', true);
+    perform gn_test.eq('12 board_list 그림 경로 p/ 로 시작(남)', $$select (b->>'img' like 'p/%')::text from jsonb_array_elements(public.board_list()) b where b->>'body' = 'hello12'$$, 'true');
+    perform gn_test.eq('12 board_list 그림 글 uid 키·값 없음(남)', format($$select (public.board_list()::text like '%%"uid"%%' or public.board_list()::text like %L)::text$$, '%' || gn_test.uid('mem1')::text || '%'), 'false');
     perform gn_test.back();
 
     -- names_list

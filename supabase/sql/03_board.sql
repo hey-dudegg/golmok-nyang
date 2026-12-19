@@ -9,7 +9,7 @@ create table if not exists public.posts (
   uid uuid references auth.users on delete cascade,        -- null = 이전 데이터(D-51)
   legacy_author text, nick text not null,
   body text not null check (char_length(body) between 1 and 500),
-  img text,                                                -- 저장소 경로 '<uid>/<id>.webp|jpg', 서버(post_attach)만 채움
+  img text,                                                -- 저장소 경로 'p/<id>.webp|jpg', 서버(post_attach)만 채움
   status text not null default 'ok' check (status in ('ok','hidden','removed')),
   hidden_at timestamptz, created_at timestamptz not null default now());
 create index if not exists posts_created_idx on public.posts (created_at desc);

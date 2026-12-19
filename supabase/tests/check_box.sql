@@ -128,7 +128,7 @@ begin
     perform gn_test.eq('10 11자 이름 bad_name', $$select public.box_place('27', '가나다라마바사아자차카')->>'code'$$, 'bad_name');
     perform gn_test.eq('10 금칙어 거부', $$select public.box_place('27', '테스트금칙')->>'code'$$, 'filter_word');
     perform gn_test.eq('10 URL 거부', $$select public.box_place('27', 'www.test.com')->>'ok'$$, 'false');
-    perform gn_test.eq('10 연락처 거부', $$select public.box_place('27', '01012345678')->>'code'$$, 'filter_contact');
+    perform gn_test.eq('10 연락처 거부', $$select public.box_place('27', '123456789')->>'code'$$, 'filter_contact');
     perform gn_test.back();
     perform gn_test.eq('10 거부는 하루 한도에 안 셈(기록 0)', $$select gn_test.logn('anon5')$$, '0');
     insert into public.box_log (uid, code) select gn_test.uid('anon5'), '27' from generate_series(1, 6);

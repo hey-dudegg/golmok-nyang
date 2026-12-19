@@ -110,8 +110,10 @@ begin
   perform gn_test.back();
   update public.app_config set value = '{"post":{"gap_s":0,"per10m":1000,"per1h":1000,"dup_h":24},"comment":{"gap_s":0,"per10m":1000,"per1h":1000,"dup_h":1}}' where key = 'limits';
   perform gn_test.as_user('mem1', false);
+  perform gn_test.allowed('05 재개: dup 시험용 선행 글', format($$insert into public.posts (uid, body) values (%L, 'back')$$, gn_test.uid('mem1')));
   perform gn_test.raises('05 재개: 같은 본문 반복 거부(dup)', format($$insert into public.posts (uid, body) values (%L, ' B A C K ')$$, gn_test.uid('mem1')), 'dup');
   perform gn_test.back();
+  delete from public.posts where body = 'back' and uid = gn_test.uid('mem1');
   update public.app_config set value = '{"post":{"gap_s":0,"per10m":1000,"per1h":1000,"dup_h":0},"comment":{"gap_s":0,"per10m":1000,"per1h":1000,"dup_h":0},"name":{"gap_s":0,"per10m":1000,"per1h":1000},"nick":{"per1h":1000}}' where key = 'limits';
   update public.app_config set value = '{"login":false,"board_write":false,"names_anon":true}' where key = 'features';
 

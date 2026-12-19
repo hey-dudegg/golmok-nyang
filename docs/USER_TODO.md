@@ -35,6 +35,9 @@
 - [ ] Settings → Actions → General → Workflow permissions: **Read repository contents and packages permissions**
 
 ## 6. 자동 적용 결과 확인 (4번 반영을 팀장이 푸시한 뒤)
+- [ ] **먼저(2026-12-19):** 테스트 DB 주소가 조회되지 않습니다(운영은 정상). Supabase에서 `golmok-nyang-test` 상태를 봅니다.
+  - **Paused**면 Restore를 누르고, 켜진 뒤 아래 재실행을 합니다.
+  - 프로젝트가 없거나 Project URL이 앱 설정과 다르면 새 **Project URL**과 **Publishable key**를 팀장에게 알려 주세요.
 - [ ] Actions 탭 → **sql-apply** → 가장 최근 실행을 엽니다. 실패해 있으면 **Re-run all jobs**를 누르고, 기록이 없으면 **Run workflow**(대상 `test`)로 실행합니다.
 - [ ] Summary에 파일별 `N PASS / 0 FAIL`이 나오는지 봅니다. FAIL이 있으면 그 줄을 팀장에게 전달합니다.
   - 특히 `09_cron`(매일 자동 정리 예약)과 `check_09_cron`이 성공했는지 봐 주세요. 실패하면 Database → Extensions에서 **pg_cron**을 켠 뒤 다시 실행합니다.

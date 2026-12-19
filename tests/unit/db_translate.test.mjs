@@ -76,7 +76,7 @@ test('board_write=true 가정: 글 insert 는 uid·본문만, 그림은 규격 �
   const ins = calls.find((c) => c.table === 'posts' && c.op === 'insert');
   assert.deepEqual(ins.payload, { uid: 'me', body: '본문' }); // 서버가 정하는 열은 보내지 않는다
   assert.equal(ref.id, 'id1');
-  const up = calls.find((c) => c.upload); assert.equal(up.upload, 'me/id1.webp'); assert.equal(up.bucket, 'captures'); assert.equal(up.opts.upsert, false); assert.equal(up.opts.contentType, 'image/webp');
+  const up = calls.find((c) => c.upload); assert.match(up.upload, /^p\/[0-9a-z-]+\.(webp|jpg)$/); assert.equal(up.upload.includes('me'), false); assert.equal(up.upload, 'p/id1.webp'); assert.equal(up.bucket, 'captures'); assert.equal(up.opts.upsert, false); assert.equal(up.opts.contentType, 'image/webp');
   assert.deepEqual(calls.find((c) => c.rpc === 'post_attach').args, { p_post_id: 'id1' });
   // 규격을 못 맞추면(null) 그림 없이 올린다
   const n = makeFake(); await createDb(n.client, { ...P, pack: async () => null }).collection('posts').add({ text: 't', img: 'data:image/png;base64,AAAA' });

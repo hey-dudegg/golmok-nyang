@@ -20,6 +20,8 @@ begin
   -- 열 권한 회수(D-132) 뒤에도 본인 글 id 를 찾도록 소유자 권한 도우미를 둔다
   create function gn_test.post_of(p_who text) returns uuid language sql stable security definer set search_path = '' as
   $$ select id from public.posts where uid = gn_test.uid(p_who) order by created_at limit 1 $$;
+  create function gn_test.post_noimg(p_who text) returns uuid language sql stable security definer set search_path = '' as
+  $$ select id from public.posts where uid = gn_test.uid(p_who) and img is null and created_at > now() - interval '10 minutes' order by created_at desc limit 1 $$;
   -- 로그인 흉내 / 되돌리기 (호출자 권한)
   create function gn_test.as_user(p_who text, p_anon boolean) returns void language plpgsql as $$
   begin
@@ -81,12 +83,35 @@ begin
   perform gn_test.eq('06 버킷 captures: 공개·128KB', $$select b.public::text || '/' || b.file_size_limit::text from storage.buckets b where b.id = 'captures'$$, 'true/131072');
   update public.app_config set value = '{"login":false,"board_write":true,"names_anon":true}' where key = 'features';
   perform gn_test.as_user('mem1', false);
-  perform gn_test.allowed('06 켬: 회원이 자기 글 그림 올리기', $$insert into storage.objects (bucket_id, name) select 'captures', gn_test.uid('mem1')::text || '/' || id::text || '.webp' from public.posts where id = gn_test.post_of('mem1') limit 1$$);
-  perform gn_test.denied('06 남의 폴더에 올리기 거부', format($$insert into storage.objects (bucket_id, name) select 'captures', %L || '/' || id::text || '.webp' from public.posts where id = gn_test.post_of('mem1') limit 1$$, gn_test.uid('anon1')));
-  perform gn_test.denied('06 글과 맞지 않는 파일 이름 거부', format($$insert into storage.objects (bucket_id, name) values ('captures', %L || '/' || gen_random_uuid()::text || '.webp')$$, gn_test.uid('mem1')));
+  perform gn_test.allowed('06 켬: 회원이 자기 글 그림 올리기', $$insert into storage.objects (bucket_id, name) select 'captures', 'p/' || id::text || '.webp' from public.posts where id = gn_test.post_of('mem1') limit 1$$);
+  perform gn_test.denied('06 옛 형식 <uid>/<글id> 올리기 거부', $$insert into storage.objects (bucket_id, name) select 'captures', gn_test.uid('mem1')::text || '/' || id::text || '.jpg' from public.posts where id = gn_test.post_of('mem1') limit 1$$);
+  perform gn_test.denied('06 글과 맞지 않는 파일 이름 거부', $$insert into storage.objects (bucket_id, name) values ('captures', 'p/' || gen_random_uuid()::text || '.webp')$$);
+  perform gn_test.raises('06 같은 글 다른 확장자 두 번째 올리기 거부(RLS)', $$insert into storage.objects (bucket_id, name) select 'captures', 'p/' || id::text || '.jpg' from public.posts where id = gn_test.post_of('mem1') limit 1$$, 'new row violates row-level security policy for table "objects"');
   perform gn_test.allowed('06 post_attach 로 img 채우기', $$select public.post_attach(id) from public.posts where id = gn_test.post_of('mem1') limit 1$$);
-  perform gn_test.eq('06 img 경로 모양', $$select (img = gn_test.uid('mem1')::text || '/' || id::text || '.webp')::text from public.posts where id = gn_test.post_of('mem1') limit 1$$, 'true');
-  perform gn_test.denied('06 그림이 붙은 글에 두 번째 올리기 거부', $$insert into storage.objects (bucket_id, name) select 'captures', gn_test.uid('mem1')::text || '/' || id::text || '.jpg' from public.posts where id = gn_test.post_of('mem1') limit 1$$);
+  perform gn_test.eq('06 img 경로 모양', $$select (img = 'p/' || id::text || '.webp')::text from public.posts where id = gn_test.post_of('mem1') limit 1$$, 'true');
+  perform gn_test.denied('06 그림이 붙은 글에 두 번째 올리기 거부', $$insert into storage.objects (bucket_id, name) select 'captures', 'p/' || id::text || '.jpg' from public.posts where id = gn_test.post_of('mem1') limit 1$$);
+  perform gn_test.back();
+  perform gn_test.as_user('mem2', false);
+  perform gn_test.eq('06 남이 mem1 그림 찾기 거부(0건)', $$select count(*)::text from storage.objects where bucket_id = 'captures' and name = 'p/' || gn_test.post_of('mem1')::text || '.webp'$$, '0');
+  -- 저장소의 직접 삭제 차단 트리거(storage.protect_delete)를 풀어 정책만 시험한다(트리거가 없어도 무해)
+  perform set_config('storage.allow_delete_query', 'true', true);
+  perform gn_test.eq('06 남이 mem1 그림 지우기 거부(0건)', $$with d as (delete from storage.objects where bucket_id = 'captures' and name = 'p/' || gn_test.post_of('mem1')::text || '.webp' returning 1) select count(*)::text from d$$, '0');
+  perform gn_test.denied('06 남의 글 그림 올리기 거부', $$insert into storage.objects (bucket_id, name) select 'captures', 'p/' || id::text || '.jpg' from public.posts where id = gn_test.post_of('mem1') limit 1$$);
+  perform gn_test.back();
+  perform gn_test.as_user('adm1', false);
+  perform gn_test.eq('06 어드민 그림 찾기 허용', $$select count(*)::text from storage.objects where bucket_id = 'captures' and name = 'p/' || gn_test.post_of('mem1')::text || '.webp'$$, '1');
+  perform gn_test.back();
+  -- 정리 문 재실행: 옛 형식 img 만 null, p/ 값은 유지
+  update public.posts set img = gn_test.uid('mem1')::text || '/' || id::text || '.webp' where id = gn_test.post_of('mem1');
+  update public.posts set img = null where img ~ '^[0-9a-f-]{36}/';
+  perform gn_test.eq('06 정리 문: 옛 형식 img → null', $$select (img is null)::text from public.posts where id = gn_test.post_of('mem1')$$, 'true');
+  update public.posts set img = 'p/' || id::text || '.webp' where id = gn_test.post_of('mem1');
+  update public.posts set img = null where img ~ '^[0-9a-f-]{36}/';
+  perform gn_test.eq('06 정리 문: p/ 값은 유지', $$select (img = 'p/' || id::text || '.webp')::text from public.posts where id = gn_test.post_of('mem1')$$, 'true');
+  perform gn_test.as_user('mem1', false);
+  perform gn_test.eq('06 주인 그림 찾기', $$select count(*)::text from storage.objects where bucket_id = 'captures' and name = 'p/' || gn_test.post_of('mem1')::text || '.webp'$$, '1');
+  perform set_config('storage.allow_delete_query', 'true', true);
+  perform gn_test.eq('06 주인 그림 지우기 허용(1건)', $$with d as (delete from storage.objects where bucket_id = 'captures' and name = 'p/' || gn_test.post_of('mem1')::text || '.webp' returning 1) select count(*)::text from d$$, '1');
   perform gn_test.allowed('06 둘째 글(그림 없음)', format($$insert into public.posts (uid, body) values (%L, 'second')$$, gn_test.uid('mem1')));
   perform gn_test.back();
   perform gn_test.as_user('anon1', true);
@@ -94,8 +119,8 @@ begin
   perform gn_test.back();
   update public.app_config set value = '{"login":false,"board_write":false,"names_anon":true}' where key = 'features';
   perform gn_test.as_user('mem1', false);
-  perform gn_test.denied('06 잠금: 업로드 거부', $$insert into storage.objects (bucket_id, name) select 'captures', gn_test.uid('mem1')::text || '/' || id::text || '.webp' from public.posts where id = gn_test.post_of('mem1') and img is null limit 1$$);
-  perform gn_test.raises('06 잠금: post_attach feature_off', $$select public.post_attach(id) from public.posts where id = gn_test.post_of('mem1') and img is null limit 1$$, 'feature_off');
+  perform gn_test.denied('06 잠금: 업로드 거부', $$insert into storage.objects (bucket_id, name) select 'captures', 'p/' || gn_test.post_noimg('mem1')::text || '.webp'$$);
+  perform gn_test.raises('06 잠금: post_attach feature_off', $$select public.post_attach(gn_test.post_noimg('mem1'))$$, 'feature_off');
   perform gn_test.allowed('06 글 지우기(본인)', $$delete from public.posts where id = gn_test.post_of('mem1')$$);
   perform gn_test.back();
   perform gn_test.eq('06 글을 지우면 댓글·좋아요도 함께', 'select (select count(*) from public.post_comments)::text || (select count(*) from public.post_likes)::text', '00');

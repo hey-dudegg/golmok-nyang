@@ -152,12 +152,15 @@ begin
   perform gn_test.eq('05 정리 뒤 대상 없는 신고 0건', $$select count(*)::text from public.reports r where r.kind = 'name' and not exists (select 1 from public.names2 n where n.id = r.target)$$, '0');
   -- 신고 한도 값은 app_config.report_hide 로 조정(코드 변경 없음)
   -- D-106 시간당 신고·투표 한도(per1h=0 이면 바로 거부)와 복원
-  update public.app_config set value = jsonb_set(jsonb_set(value, '{report,per1h}', '0'), '{vote,per1h}', '0') where key = 'limits';
+  perform gn_test.as_user('anon1', true);
+  perform gn_test.allowed('05 한도 시험용 이름', format($$insert into public.names2 (region, name, uid) values ('27', '한도시험', %L)$$, gn_test.uid('anon1')));
+  perform gn_test.back();
+  update public.app_config set value = value || '{"report":{"per1h":0},"vote":{"per1h":0}}'::jsonb where key = 'limits';
   perform gn_test.as_user('rp1', true);
   perform gn_test.raises('05 시간당 신고 한도 초과', $$select public.report('name', id) from public.names2 limit 1$$, 'rate_limit');
   perform gn_test.raises('04 시간당 투표 한도 초과', $$select public.name_vote(id, 'up') from public.names2 limit 1$$, 'rate_limit');
   perform gn_test.back();
-  update public.app_config set value = jsonb_set(jsonb_set(value, '{report,per1h}', '10'), '{vote,per1h}', '30') where key = 'limits';
+  update public.app_config set value = value || '{"report":{"per1h":10},"vote":{"per1h":30}}'::jsonb where key = 'limits';
   update public.app_config set value = '{"post":3,"comment":3,"name":1}' where key = 'report_hide';
   perform gn_test.as_user('anon1', true);
   perform gn_test.allowed('05 한도 1: 시험용 두 번째 이름', format($$insert into public.names2 (region, name, uid) values ('27', '한도냥', %L)$$, gn_test.uid('anon1')));

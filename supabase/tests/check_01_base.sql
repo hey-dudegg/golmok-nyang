@@ -101,6 +101,7 @@ begin
   perform gn_test.eq('01 재개: 회원 can_post 허용', 'select public.can_post()::text', 'true');
   perform gn_test.eq('01 재개: 회원 can_name 허용', 'select public.can_name()::text', 'true');
   perform gn_test.back();
+  insert into public.names2 (region, name, uid) select '11', 'A2', uid from gn_test.ids where who = 'mem1';
   perform gn_test.as_user('anon1', true);
   perform gn_test.eq('01 재개: 익명 can_post 거부', 'select public.can_post()::text', 'false');
   perform gn_test.eq('01 재개: 익명 can_name 거부(D-49 복귀)', 'select public.can_name()::text', 'false');

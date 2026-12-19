@@ -64,6 +64,7 @@ begin
     create function gn_test.lmsg() returns text language sql security definer set search_path = '' as $$ select msg from public.log_all order by id desc limit 1 $$;
     create function gn_test.lcol(p_col text) returns text language plpgsql security definer set search_path = '' as $$
     declare v text; begin execute format('select %I::text from public.log_all order by id desc limit 1', p_col) into v; return v; end $$;
+    create function gn_test.nerr(p_msg text, p_code text) returns text language sql security definer set search_path = '' as $$ select count(*)::text from public.log_err where msg = p_msg and code = p_code $$;
     create function gn_test.ltot() returns text language plpgsql security definer set search_path = '' as $$
     declare v bigint; x bigint; r record;
     begin
@@ -107,7 +108,7 @@ begin
     perform gn_test.eq('11 20자 이상 토큰 [x]', 'select gn_test.lmsg()', 't [x] z');
     perform public.log_write('{"msg":"go page?x=1#h t"}');
     perform gn_test.eq('11 ?# 이하 절단', 'select gn_test.lmsg()', 'go page t');
-    perform public.log_write(jsonb_build_object('msg', repeat('가', 200), 'ver', repeat('v', 100)));
+    perform public.log_write(jsonb_build_object('msg', repeat('가', 200), 'ver', repeat('v ', 50)));
     perform gn_test.age();
     perform gn_test.eq('11 msg 120자 상한', 'select char_length(gn_test.lmsg())::text', '120');
     perform gn_test.eq('11 ver 40자 상한', $$select char_length(gn_test.lcol('ver'))::text$$, '40');
@@ -130,7 +131,7 @@ begin
     perform gn_test.eq('11 모르는 lvl → info', $$select gn_test.lcol('lvl')$$, 'info');
     perform public.log_write('{"lvl":"error","part":"server","code":"rpc_fail","msg":"x"}');
     perform gn_test.eq('11 사전 code 유지', $$select gn_test.lcol('code')$$, 'rpc_fail');
-    perform gn_test.eq('11 error 는 log_err 에도 기록', $$select (select count(*) from public.log_err where msg = 'x' and code = 'rpc_fail')::text$$, '1');
+    perform gn_test.eq('11 error 는 log_err 에도 기록', $$select gn_test.nerr('x', 'rpc_fail')$$, '1');
     perform gn_test.eq('11 uh 8자', $$select char_length(gn_test.lcol('uh'))::text$$, '8');
     perform gn_test.eq('11 잘못된 입력은 ok=false', $$select (public.log_write('[1]'::jsonb) ->> 'ok')$$, 'false');
     perform gn_test.back();
@@ -159,12 +160,12 @@ begin
     -- rotate_logs 두 번 연속. 2020년 표는 보관 30일 초과라 지워지고, 먼 미래 표는 남는다
     create table public.log_all_200101 (id bigint);
     create table public.log_err_200101 (id bigint);
-    create table public.log_all_991231 (id bigint);
+    create table public.log_all_691231 (id bigint);
     create temp table gn_test_tot as select gn_test.ltot() as v;
     grant select on gn_test_tot to public;
     perform gn_test.eq('11 첫 교체 rotated=true', $$select (public.rotate_logs() ->> 'rotated')$$, 'true');
     perform gn_test.eq('11 오래된 표(2020) drop', $$select coalesce(to_regclass('public.log_all_200101')::text, 'none') || coalesce(to_regclass('public.log_err_200101')::text, 'none')$$, 'nonenone');
-    perform gn_test.eq('11 먼 미래 표는 보관', $$select (to_regclass('public.log_all_991231') is not null)::text$$, 'true');
+    perform gn_test.eq('11 먼 미래 표는 보관', $$select (to_regclass('public.log_all_691231') is not null)::text$$, 'true');
     perform gn_test.eq('11 교체 뒤 새 log_all 에 info 1줄', $$select (select count(*) from public.log_all)::text$$, '1');
     perform gn_test.eq('11 교체 뒤 행 손실 0(교체 기록 1줄만 추가)', $$select (gn_test.ltot()::bigint - (select v::bigint from gn_test_tot))::text$$, '1');
     perform gn_test.eq('11 교체 뒤 표 수(어제 2 + 미래 1)', $$select gn_test.ntab()$$, '3');

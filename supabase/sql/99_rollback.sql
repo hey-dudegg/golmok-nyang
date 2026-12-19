@@ -60,6 +60,7 @@ drop function if exists public.post_attach(uuid);
 drop policy if exists captures_delete on storage.objects;
 drop policy if exists captures_select on storage.objects;
 drop policy if exists captures_insert on storage.objects;
+drop function if exists public.gn_post_file_ok(text, text);
 drop table if exists public.admin_kv;
 drop function if exists public.name_remove(uuid);
 drop function if exists public.name_vote(uuid, text);

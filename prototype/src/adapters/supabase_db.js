@@ -68,9 +68,9 @@ export function createDb(client, opts = {}) {
   }
 
   // ── 쓰기 ──
-  async function attach(uid, id, dataUrl) { // 그림: 규격에 맞추고 올린 뒤 post_attach. 규격을 못 맞추면 그림 없이 둔다
+  async function attach(id, dataUrl) { // 그림: 규격에 맞추고 올린 뒤 post_attach. 규격을 못 맞추면 그림 없이 둔다
     const pk = await pack(dataUrl); if (!pk) return;
-    const path = uid + '/' + id + '.' + pk.ext;
+    const path = 'p/' + id + '.' + pk.ext;
     const up = await client.storage.from('captures').upload(path, pk.blob, { contentType: pk.type, upsert: false });
     if (up && up.error) throw toError(up.error);
     ok(await client.rpc('post_attach', { p_post_id: id }));
@@ -78,7 +78,7 @@ export function createDb(client, opts = {}) {
   async function addPost(p) {
     const uid = await me();
     const row = ok(await client.from('posts').insert({ uid, body: String(p.text || '') }).select('id').single());
-    if (typeof p.img === 'string' && p.img.startsWith('data:')) { try { await attach(uid, row.id, p.img); } catch (e) {} } // 글은 올라갔으니 그림 실패는 넘어간다
+    if (typeof p.img === 'string' && p.img.startsWith('data:')) { try { await attach(row.id, p.img); } catch (e) {} } // 글은 올라갔으니 그림 실패는 넘어간다
     await refresh('posts'); return mkDoc(row.id, null);
   }
   async function updatePost(id, f) {
