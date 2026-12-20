@@ -88,3 +88,41 @@ test('바깥 호출 시간 초과: 중단 신호로 끊고 기존 오류 경로(
   const b = await go(hangF(), T0 + SLOT_MS);
   assert.equal(b.res.status, 200); assert.equal(b.j.stale, true);
 });
+
+// D-135: KMA 값이 모두 비었을 때만 best_match 로 한 번 더. 429·500·시간 초과·일부 빔은 추가 호출 없음
+const EMPTY = FIX.map((p) => ({ ...p, current: { ...p.current, weather_code: null, cloud_cover: null, precipitation: null, snowfall: null, temperature_2m: null } }));
+const byModel = (kma, best) => mkFetch(async (u) => new Response(JSON.stringify(u.includes('models=best_match') ? best : kma), { status: 200 }));
+test('D-135 KMA 정상: 추가 요청 없음, src kma', async () => {
+  _resetForTest(); const f = okF(); const { j } = await run(f, mkCache());
+  assert.equal(f.calls.length, 1); assert.equal(j.src, 'kma');
+});
+test('D-135 KMA 전부 빔: best_match 1회 추가, src best, 캐시 적용 뒤 다음 칸에 KMA 로 복귀', async () => {
+  _resetForTest(); const c = mkCache(); const f = byModel(EMPTY, FIX);
+  const a = await run(f, c, T0);
+  assert.equal(a.res.status, 200); assert.equal(a.j.src, 'best'); assert.equal(f.calls.length, 2);
+  assert.match(f.calls[0], /models=kma_seamless/); assert.match(f.calls[1], /models=best_match/); assert.ok(f.calls[1].startsWith('https://api.open-meteo.com/v1/forecast?'));
+  await run(f, c, T0 + 20 * 60000); assert.equal(f.calls.length, 2);
+  const g = okF(); const n = await run(g, c, T0 + SLOT_MS);
+  assert.equal(n.j.src, 'kma'); assert.equal(g.calls.length, 1);
+});
+test('D-135 KMA 일부만 빔: 추가 요청 없음(인근 빌리기에 맡김), 빈 지점은 null', async () => {
+  _resetForTest(); const f = okF(); const { j } = await run(f, mkCache());
+  assert.equal(f.calls.length, 1); assert.equal(j.pts['27'], null); assert.equal(j.src, 'kma');
+});
+test('D-135 둘 다 빔: 503, 호출은 2회', async () => {
+  _resetForTest(); const f = byModel(EMPTY, EMPTY); const { res, j } = await run(f, mkCache());
+  assert.equal(res.status, 503); assert.deepEqual(j, { v: 1, err: 'upstream' }); assert.equal(f.calls.length, 2);
+});
+test('D-135 외부 오류(500·예외): 추가 요청 없음', async () => {
+  for (const mk of [badF, throwF, () => mkFetch(async () => new Response('x', { status: 429 }))]) {
+    _resetForTest(); const f = mk(); const { res } = await run(f, mkCache());
+    assert.equal(res.status, 503); assert.equal(f.calls.length, 1);
+  }
+});
+test('D-135 표기: best 는 기상청 모델이라 쓰지 않고, src 없는 옛 응답은 기존 표기', async () => {
+  const { renderWxPanel } = await import('../../prototype/src/ui/wx_panel.js');
+  const mk = () => ({ hidden: true, dataset: {}, classList: { toggle() {} }, setAttribute() {}, closest: () => null, title: '', innerHTML: '', textContent: '' });
+  const t = (src) => { const el = mk(); renderWxPanel(el, { wx: { kind: 'clear', amt: 0, t: 5, at: T0, ...(src ? { src } : {}) }, hops: 0 }, false); return el.title; };
+  assert.doesNotMatch(t('best'), /기상청/); assert.match(t('best'), /Open-Meteo/);
+  assert.match(t('kma'), /기상청 모델/); assert.match(t(undefined), /기상청 모델/);
+});

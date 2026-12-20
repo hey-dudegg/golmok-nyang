@@ -15,7 +15,7 @@ export function renderWxPanel(el, res, night) {
   const name = WX_LABEL[wx.kind];
   el.hidden = false; el.classList.toggle('dim', borrowed);
   el.setAttribute('aria-label', borrowed ? `근처 날씨 ${name}` : hasT ? `${name}, ${tempSpoken(wx.t)}` : name);
-  el.title = (borrowed ? '근처 지역 · ' : '') + '기상청 모델 · Open-Meteo' + (Number.isFinite(wx.at) ? ` · ${hhmm(wx.at)} 기준` : '');
+  el.title = (borrowed ? '근처 지역 · ' : '') + (wx.src === 'best' ? 'Open-Meteo 예보' : '기상청 모델 · Open-Meteo') + (Number.isFinite(wx.at) ? ` · ${hhmm(wx.at)} 기준` : '');
   const key = wx.kind + (night ? 'n' : 'd') + (hasT ? tempText(wx.t) : '');
   if (el.dataset.k === key) return;
   el.dataset.k = key;

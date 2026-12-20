@@ -17,7 +17,7 @@ export const Wx = {
   _resolve(now) {
     this.own = new Map();
     const b = this.bundle;
-    if (b) for (const [id, p] of Object.entries(b.pts)) this.own.set(id, p && p.kind ? { kind: p.kind, amt: Number(p.amt) || 0, t: p.t ?? null, hours: Array.isArray(p.hours) ? p.hours : [], at: b.at } : null);
+    if (b) for (const [id, p] of Object.entries(b.pts)) this.own.set(id, p && p.kind ? { kind: p.kind, amt: Number(p.amt) || 0, t: p.t ?? null, hours: Array.isArray(p.hours) ? p.hours : [], at: b.at, src: b.src === 'best' ? 'best' : 'kma' } : null);
     this.resolved = resolveAll(this.own, this._graph(), { ...BORROW_SIDO, nowMs: now });
   },
   // 한 지역의 현재 날씨 { wx:{kind,amt,t,hours,at}, from, hops } | null (null 이면 화면은 clear·amt 0, 날씨 칸 숨김)

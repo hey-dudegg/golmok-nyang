@@ -21,9 +21,9 @@ const json = (status, body, extra = {}) => new Response(JSON.stringify(body), {
 });
 const r1 = (v) => (Number.isFinite(Number(v)) && v != null ? Math.round(Number(v) * 10) / 10 : null);
 
-export function upstreamUrl() {
+export function upstreamUrl(model = 'kma_seamless') {
   const la = CODES.map((c) => SIDO_POINTS[c][0].toFixed(2)).join(','), lo = CODES.map((c) => SIDO_POINTS[c][1].toFixed(2)).join(',');
-  return `${UPSTREAM}?latitude=${la}&longitude=${lo}&models=kma_seamless&current=${VARS},is_day&hourly=${VARS}&past_hours=1&forecast_hours=3&timeformat=unixtime&timezone=Asia%2FSeoul`;
+  return `${UPSTREAM}?latitude=${la}&longitude=${lo}&models=${model}&current=${VARS},is_day&hourly=${VARS}&past_hours=1&forecast_hours=3&timeformat=unixtime&timezone=Asia%2FSeoul`;
 }
 
 // Open-Meteo 지점 하나 -> 우리 지점 { t, kind, amt, hours } | null (종류를 정할 수 없으면 null)
@@ -44,12 +44,12 @@ export function toPoint(loc) {
   return { t: r1(cur.temperature_2m), kind: c.kind, amt: Math.round(c.amt * 100) / 100, hours };
 }
 
-export function buildBundle(raw, at) {
+export function buildBundle(raw, at, src = 'kma') {
   const list = Array.isArray(raw) ? raw : raw && typeof raw === 'object' ? [raw] : [];
   if (list.length !== CODES.length) return null;
   const pts = {}; let any = false;
   CODES.forEach((code, i) => { pts[code] = toPoint(list[i]); if (pts[code]) any = true; });
-  return any ? { v: 1, at, src: 'kma', pts } : null;
+  return any ? { v: 1, at, src, pts } : null;
 }
 
 export async function onRequest({ request, now = Date.now(), fetchImpl = fetch, cache = typeof caches !== 'undefined' ? caches.default : null, timeoutMs = UPSTREAM_TIMEOUT_MS }) {
@@ -68,7 +68,11 @@ export async function onRequest({ request, now = Date.now(), fetchImpl = fetch, 
   const ac = new AbortController(), timer = setTimeout(() => ac.abort(), timeoutMs);
   try {
     const res = await fetchImpl(upstreamUrl(), { headers: { Accept: 'application/json' }, signal: ac.signal });
-    if (res.ok) bundle = buildBundle(await res.json(), at);
+    if (res.ok) {
+      bundle = buildBundle(await res.json(), at);
+      // D-135: KMA 가 200 인데 16곳 값이 모두 비었을 때만 best_match 로 한 번 더(요청당 최대 1회 추가). 429·500·시간 초과·일부 빔은 추가 호출 없음
+      if (!bundle) { const r2 = await fetchImpl(upstreamUrl('best_match'), { headers: { Accept: 'application/json' }, signal: ac.signal }); if (r2.ok) bundle = buildBundle(await r2.json(), at, 'best'); }
+    }
   } catch (e) { bundle = null; } finally { clearTimeout(timer); }
   if (bundle) {
     lastGood = bundle;
