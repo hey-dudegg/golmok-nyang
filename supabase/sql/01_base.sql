@@ -31,7 +31,9 @@ create policy app_config_read on public.app_config for select to anon, authentic
 drop policy if exists app_config_admin_write on public.app_config;
 create policy app_config_admin_write on public.app_config for all to authenticated
   using (public.is_admin()) with check (public.is_admin());
-revoke insert, update, delete on public.app_config from anon;
+-- 표 권한: 새 표에 권한이 자동으로 붙는지는 프로젝트마다 다르다. 모두 거두고 필요한 것만 준다(앱은 익명 로그인 뒤에 읽으므로 anon 은 없음).
+revoke all on public.app_config from anon, authenticated;
+grant select, update (value) on public.app_config to authenticated;   -- 수정은 정책이 어드민만 통과
 
 -- 초깃값(이미 있으면 건드리지 않는다). features 는 D-82~84 스위치.
 insert into public.app_config (key, value) values
