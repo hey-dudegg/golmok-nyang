@@ -1,6 +1,8 @@
 // 서버 오류 코드 -> 화면 문구 (설계 2차_연결_필터.md 3-6). 어떤 단어가 걸렸는지는 알려 주지 않는다. 코드가 없으면 fallback.
 import { FILTER_MSG } from '../core/text_filter.js';
+export const CONNECTING_TEXT = '이웃과 연결하는 중이에요. 잠시 뒤 다시 눌러 주세요';
 const TEXT = {
+  connecting: CONNECTING_TEXT,
   ...FILTER_MSG, need_member: '로그인한 회원만 할 수 있어요', feature_off: '아직 준비 중인 기능이에요', need_admin: '잠시 뒤 다시 시도해 주세요',
   rate_limit: '잠시 뒤에 다시 해 주세요', dup: '같은 내용이 이미 있어요',
   name_limit: '한 지역 고양이에게는 이름을 5개까지 제안할 수 있어요', network: '네트워크가 불안정해요. 잠시 뒤 다시 눌러 주세요',

@@ -99,6 +99,7 @@ class App {
     this.last = performance.now();
     requestAnimationFrame((t) => this.frame(t));
     initCaps().then(async () => { if (Caps.notice) toast(Caps.notice); await Member.load(); await Bonds.load(); await Recipes.init(); Board.start(); if (this.dong) Names.watch(this.dong.c, true); this.renderMember(); renderCard(this); Live.init(this); BoxUi.init(this); await AdminPanel.init(this); });
+    Live.render(); // 접속 중 표시(사람 수 숨김·홍보 잠깐 못 누름, 8-6). 접속이 끝나면 Live.init 이 다시 그린다
     setInterval(() => this.updateClock(), 30000);
     addEventListener('hashchange', () => { const d = REGIONS.unitOf(location.hash.replace('#', '')); if (d && d !== this.dong) this.goDong(d); });
   }

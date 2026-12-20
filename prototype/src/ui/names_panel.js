@@ -68,7 +68,7 @@ export function renderRanking(app) {
   const items = Names.ranked();
   if (!Names.ready) { ol.replaceChildren(h('li', { class: 'rempty', text: '이름 목록을 불러오는 중…' })); return; }
   if (!items.length) { ol.replaceChildren(h('li', { class: 'rempty', text: '아직 지어 준 이름이 없어요. 첫 이름을 제안해 보세요.' })); return; }
-  const vote = (n, kind) => requireGate(app, 'name_like', '이름 투표는 이웃만 할 수 있어요', () => Names.vote(n, kind).then((r) => { if (r && r.gone) toast('싫어요가 더 많아 이 이름이 내려갔어요'); }).catch(() => toast('반영하지 못했어요')));
+  const vote = (n, kind) => requireGate(app, 'name_like', '이름 투표는 이웃만 할 수 있어요', () => Names.vote(n, kind).then((r) => { if (r && r.gone) toast('싫어요가 더 많아 이 이름이 내려갔어요'); }).catch((ex) => toast(errText(ex, '반영하지 못했어요'))));
   ol.replaceChildren(...items.map((n, i) => {
     const up = !!(n.up && n.up[me]), down = !!(n.down && n.down[me]), reported = !!(n.rep && n.rep[me]);
     const ub = h('button', { class: 'btn ghost like', type: 'button', 'aria-pressed': up ? 'true' : 'false', 'aria-label': `${n.name} 좋아요 ${n.score}`, onclick: () => vote(n, 'up') });
