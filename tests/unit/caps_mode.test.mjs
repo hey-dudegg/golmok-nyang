@@ -132,3 +132,14 @@ test('D-106 캡차: 사이트 키가 있으면 가짜 turnstile 토큰을 captch
   await initCaps({ win: {}, hostname: 'site.example', cfg, loadClient: async () => c, getCaptcha: async () => { throw new Error('turnstile 오류'); } });
   assert.notEqual(Caps.mode, 'supabase'); assert.equal(Caps.notice, SUPABASE_FAIL_NOTICE);
 });
+test('M26-5 캡차: 자동 확인 제한과 사람 확인 제한을 나누고, 실패 문구에 단계·코드를 남긴다', async () => {
+  const { getCaptchaToken } = await import('../../prototype/src/adapters/turnstile.js');
+  const doc = { createElement: () => ({ style: {}, remove() {} }), body: { appendChild() {} }, head: { appendChild() {} } };
+  const run = (play, opts) => { let removed = 0; const win = { turnstile: { render: (el, o) => { play(o); return 1; }, remove() { removed++; } } }; return getCaptchaToken('SK', { win, doc, ...opts }).finally(() => assert.equal(removed, 1)); };
+  // 사람이 자동 확인 제한(20ms)보다 늦게(80ms) 눌러도 통과
+  assert.equal(await run((o) => { setTimeout(() => o['before-interactive-callback'](), 0); setTimeout(() => { o['after-interactive-callback'](); o.callback('tok'); }, 80); }, { timeoutMs: 20, interactMs: 2000 }), 'tok');
+  await assert.rejects(run(() => {}, { timeoutMs: 20 }), /시간 초과 \(자동 확인\)/);
+  await assert.rejects(run((o) => setTimeout(() => o['before-interactive-callback'](), 0), { timeoutMs: 500, interactMs: 20 }), /시간 초과 \(사람 확인 대기\)/);
+  await assert.rejects(run((o) => setTimeout(() => o['error-callback']('110200'), 0), {}), /오류 110200 \(자동 확인\)/);
+  await assert.rejects(run((o) => setTimeout(() => o['unsupported-callback'](), 0), {}), /지원하지 않는/);
+});
