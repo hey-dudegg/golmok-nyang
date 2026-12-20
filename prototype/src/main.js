@@ -11,6 +11,7 @@ import { sunPosition } from './core/time.js';
 import { EMO_POL, REACT_META, THOUGHTS, TOUCH_TYPES, petPolarityWeights, resolveRule, ruleReaction, touchType } from './core/touch_rules.js';
 import { clamp, damp, makeRng, smooth } from './core/util.js';
 import { initCaps, Caps } from './adapters/caps.js';
+import { captchaPace } from './adapters/turnstile.js';
 import { LandmarkData } from './adapters/landmarks_data.js';
 import { RecipeStore } from './adapters/recipe_store.js';
 import { REGIONS } from './adapters/regions_data.js';
@@ -274,6 +275,7 @@ class App {
   // ── 매 프레임 ──
   frame(now) {
     if (TEST.still && this.frames >= TEST.still) { window.__still = true; return; }
+    if (captchaPace.hold(now)) { requestAnimationFrame((t) => this.frame(t)); return; } // 캡차 대기 중 느린 기기만 (M26-5)
     this.frames = (this.frames || 0) + 1;
     requestAnimationFrame((t) => this.frame(t));
     const dt = TEST.dt || Math.min(0.05, (now - this.last) / 1000); this.last = now;

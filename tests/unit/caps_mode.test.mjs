@@ -143,3 +143,16 @@ test('M26-5 캡차: 자동 확인 제한과 사람 확인 제한을 나누고, �
   await assert.rejects(run((o) => setTimeout(() => o['error-callback']('110200'), 0), {}), /오류 110200 \(자동 확인\)/);
   await assert.rejects(run((o) => setTimeout(() => o['unsupported-callback'](), 0), {}), /지원하지 않는/);
 });
+test('M26-5 캡차 대기 중 그리기 줄이기: 느린 화면에서만 2초에 한 번, 끝나면 바로 원래대로', async () => {
+  const { captchaPace: p, getCaptchaToken } = await import('../../prototype/src/adapters/turnstile.js');
+  const drawn = (step, until) => { let n = 0; for (let t = 1000; t <= until; t += step) if (!p.hold(t)) n++; return n; };
+  p.end(); assert.equal(drawn(700, 8000), 11); // 캡차가 없으면 느려도 그대로
+  p.begin(); assert.equal(drawn(70, 8000), 101); assert.equal(p.slow, false); // 빠른 화면은 그대로
+  p.begin(); assert.equal([1000, 2100, 2170, 2240].some((t) => p.hold(t)), false); assert.equal(p.slow, false); // 한 번 튄 것은 무시
+  p.begin(); assert.deepEqual([1000, 1700, 2400, 2500, 4300, 4400, 4500].map((t) => p.hold(t)), [false, false, false, true, true, false, true]);
+  p.end(); assert.equal(p.hold(4600), false);
+  const doc = { createElement: () => ({ style: {}, remove() {} }), body: { appendChild() {} }, head: { appendChild() {} } };
+  const win = { turnstile: { render: () => { assert.equal(p.busy, true); return 1; }, remove() {} } };
+  await assert.rejects(getCaptchaToken('SK', { win, doc, timeoutMs: 20 }), /시간 초과 \(자동 확인\) \d+\.\d초$/);
+  assert.equal(p.busy, false); // 실패해도 풀린다
+});

@@ -1,7 +1,7 @@
 # INDEX (마지막 갱신: 2026-12-20)
 ## 현재
 - 마일스톤: M26 크게(배포까지) 진행(12-05 승인). 사용자 할 일: USER_TODO.md
-- 다음: 사용자 캡차·날씨 재확인(USER_TODO 7·10번) → M26-7 최종 판정 → M26-8
+- 다음: 사용자 캡차 재확인(가속 켜기·45초) → M26-7 최종 판정 → M26-8
 - 로컬 저장소가 원본. 원본 아티팩트: https://claude.ai/artifact/S2WQEgUYBgfJfc99d9RhoL (D-51, D-21)
 ## 이번 마일스톤 작업 (M26)
 | 작업 | 내용 | 담당 | 관련 | 상태 |
@@ -10,7 +10,7 @@
 | M26-2 | 소품_접근_우회 설계 4·8장 문구(직행 3곳 처리) | architect | R-24 | 완료 |
 | M26-3 | 간헐 실패 관찰(tower 폭 일정·find_cat), 재발 시 AH3 | debugger | R-24 | 완료(19/19) |
 | M26-4 | sql-apply 결과 반영·두 브라우저 실시간 확인 지원 | devops·사용자 | D-110 R-12 | sql-apply 성공·두 브라우저 확인 대기(사용자) |
-| M26-5 | Turnstile Site Key 적용·CSP 확인 | devops | R-19 D-11 | 캡차 제한 분리 test 푸시·사용자 재확인 대기 |
+| M26-5 | Turnstile Site Key 적용·CSP 확인 | devops | R-19 D-11 | 2차 수정 test 푸시·사용자 재확인 대기 |
 | M26-6 | 개인정보 문안 확정·반영(익명 번호 8자리) | documenter·developer | R-07 D-132 | 완료(브라우저 시험 추가) |
 | M26-7 | 보안 최종 판정·보완(log 한도·uid 숨김 U2 로컬) | security·developer | R-19 D-38 | U2 test 푸시·2단계 대기 |
 | M26-8 | test→main 병합 PR 준비(병합·운영 승인은 사용자) | devops·팀장 | D-22 D-38 | 초안 완료·조건 대기 |
