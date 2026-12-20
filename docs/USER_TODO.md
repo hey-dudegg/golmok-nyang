@@ -27,19 +27,19 @@
 
 ## 5. GitHub 환경과 Secret (새 프로젝트 값으로)
 저장소 Settings → Environments
-- [ ] `test` 환경: Deployment branches는 **Selected branches** → `test`
-- [ ] `production` 환경: **Required reviewers**에 본인을 넣습니다. Prevent self-review는 **체크하지 않습니다**. Deployment branches는 `main`
-- [ ] 각 환경의 Environment secrets에 두 개를 넣습니다.
+- [x] `test` 환경: Deployment branches는 **Selected branches** → `test`
+- [x] `production` 환경: **Required reviewers**에 본인을 넣습니다. Prevent self-review는 **체크하지 않습니다**. Deployment branches는 `main`
+- [x] 각 환경의 Environment secrets에 두 개를 넣습니다.
   - `SUPABASE_DB_URL`: Connect → Connection String → URI → **Session pooler** 문자열을 넣되, `[YOUR-PASSWORD]`를 대괄호까지 지우고 그 자리에 비밀번호를 넣습니다. 테스트 환경에는 테스트 값, 운영 환경에는 운영 값입니다.
   - `SEED_WORDS_SQL`: 내 컴퓨터의 `supabase/private/seed_words.sql` 내용 전체입니다(두 환경에 같은 값).
-- [ ] Settings → Actions → General → Workflow permissions: **Read repository contents and packages permissions**
+- [x] Settings → Actions → General → Workflow permissions: **Read repository contents and packages permissions**
 
 ## 6. 자동 적용 결과 확인 (4번 반영을 팀장이 푸시한 뒤)
-- [ ] **먼저(2026-12-19):** 테스트 DB 주소가 조회되지 않습니다(운영은 정상). Supabase에서 `golmok-nyang-test` 상태를 봅니다.
+- [x] (2026-12-20 복구됨) 테스트 DB 주소가 조회되지 않습니다(운영은 정상). Supabase에서 `golmok-nyang-test` 상태를 봅니다.
   - **Paused**면 Restore를 누르고, 켜진 뒤 아래 재실행을 합니다.
   - 프로젝트가 없거나 Project URL이 앱 설정과 다르면 새 **Project URL**과 **Publishable key**를 팀장에게 알려 주세요.
-- [ ] Actions 탭 → **sql-apply** → 가장 최근 실행을 엽니다. 실패해 있으면 **Re-run all jobs**를 누르고, 기록이 없으면 **Run workflow**(대상 `test`)로 실행합니다.
-- [ ] Summary에 파일별 `N PASS / 0 FAIL`이 나오는지 봅니다. FAIL이 있으면 그 줄을 팀장에게 전달합니다.
+- [x] Actions 탭 → **sql-apply** → 가장 최근 실행을 엽니다. 실패해 있으면 **Re-run all jobs**를 누르고, 기록이 없으면 **Run workflow**(대상 `test`)로 실행합니다.
+- [x] (2026-12-20 성공) Summary에 파일별 `N PASS / 0 FAIL`이 나오는지 봅니다. FAIL이 있으면 그 줄을 팀장에게 전달합니다.
   - 특히 `09_cron`(매일 자동 정리 예약)과 `check_09_cron`이 성공했는지 봐 주세요. 실패하면 Database → Extensions에서 **pg_cron**을 켠 뒤 다시 실행합니다.
   - 상자 놓기(M6)의 `10_box`·`check_box`, 로그(M10)의 `11_log`·`check_log`도 함께 성공했는지 봐 주세요.
   - `check_log`에 "11 log_write 시간당 한도(90) 포함" 줄이 PASS인지 봐 주세요(M26 추가). 실패하면 오류 첫 줄을 팀장에게 알려 주세요(로컬에서 SQL을 실행해 보지 못했습니다).
@@ -69,11 +69,11 @@
 - 어드민 기기는 본인만 씁니다.
 
 ## 9. 개인정보 안내 확정 (P-44, 채팅으로 답)
-- [ ] 삭제 요청 때 본인 확인 방법을 정합니다. 제안은 안내 화면에 익명 번호 앞 8자리와 복사 버튼을 두고, 의견 보내기에 그 번호를 붙여 보내는 방식입니다. 좋은지, 다른 방식이 나은지 답해 주세요.
+- [x] (D-132로 확정) 삭제 요청 때 본인 확인 방법을 정합니다. 제안은 안내 화면에 익명 번호 앞 8자리와 복사 버튼을 두고, 의견 보내기에 그 번호를 붙여 보내는 방식입니다. 좋은지, 다른 방식이 나은지 답해 주세요.
 
 ## 10. 캡차 (Turnstile)
-- [ ] Cloudflare → **Turnstile → Add widget**. 도메인은 `golmok-nyang.pages.dev`, `test.golmok-nyang.pages.dev`, 모드는 **Managed**
-- [ ] **Site Key**는 팀장에게 전달합니다(공개값). 팀장이 앱에 넣어 배포합니다.
+- [x] Cloudflare → **Turnstile → Add widget**. 도메인은 `golmok-nyang.pages.dev`, `test.golmok-nyang.pages.dev`, 모드는 **Managed**
+- [x] **Site Key**는 팀장에게 전달합니다(공개값). 팀장이 앱에 넣어 배포합니다.
 - [ ] **Secret Key**는 Supabase 두 프로젝트의 Authentication → Captcha protection에만 넣습니다.
 - [ ] 앱 배포 **뒤에** Captcha를 켜고, 테스트 주소의 콘솔에 빨간 CSP 오류가 없는지 봅니다.
 
