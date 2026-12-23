@@ -82,6 +82,7 @@ function postWhere(d) { const u = REGIONS.unitOf(d.c); return u ? u.n : d.n; }
 // ── 자유게시판 ──
 export function renderBoard(app) {
   let el = $('#board');
+  Board.watch(!!app.boardOpen); // 열려 있을 때만 읽는다 (M26-18)
   if (!app.boardOpen) { if (el) el.remove(); return; }
   if (!el) { el = h('aside', { id: 'board', 'aria-label': '자유게시판' }); document.body.append(el); }
   const tab = app.boardTab || 'all';
@@ -94,8 +95,9 @@ export function renderBoard(app) {
   const feed = h('div', { class: 'feed' });
   if (!posts.length) {
     const e = h('div', { class: 'empty' }); e.innerHTML = ICON.cat;
+    if (Board.status === 'loading' || Board.status === 'error') { e.append(h('div', { text: Board.status === 'loading' ? '불러오는 중이에요' : '글을 불러오지 못했어요. 닫았다가 다시 열어 주세요.' })); feed.append(e); } else {
     e.append(h('div', { text: tab === 'dong' ? `${app.dong.n} 지역에서 올라온 사진이 아직 없어요.` : '아직 올라온 사진이 없어요.' }), h('div', { text: boardLocked() ? '게시판 글쓰기는 준비 중이에요.' : '오른쪽 아래 카메라 버튼으로 고양이를 캡쳐해서 첫 글을 남겨 보세요.' }));
-    feed.append(e);
+    feed.append(e); }
   }
   for (const p of posts) {
     const likes = Object.values(p.likes || {}).filter(Boolean).length, liked = !!(p.likes && p.likes[me]);

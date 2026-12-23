@@ -4,21 +4,34 @@ import { Local } from '../adapters/store.js';
 import { Member } from './members.js';
 
 export const Board = {
-  posts: [], listeners: [], unsub: null,
+  posts: [], listeners: [], unsub: null, status: 'idle', // idle·loading·ready·error (M26-18)
   on(fn) { this.listeners.push(fn); },
   emit() { for (const f of this.listeners) f(this.posts); },
+  // 시작: 글을 서버에서 읽지 않는다(게시판을 쓰는 곳은 게시판 화면뿐). 로컬 모드만 저장소 변경을 듣는다 (M26-18)
   start() {
-    if (Caps.db) {
-      try {
-        this.unsub = Caps.db.collection('posts').orderBy('createdAt', 'desc').limit(60).onSnapshot((snap) => {
-          this.posts = snap.docs.map((d) => ({ id: d.id, ...d.data() })); this.emit();
-        }, () => { this.posts = []; this.emit(); });
-      } catch (e) { this.posts = []; this.emit(); }
-    } else {
-      this.posts = Local.posts(); this.emit();
+    if (!Caps.db) {
+      this.posts = Local.posts(); this.status = 'ready'; this.emit();
       // 로컬 모드: 다른 탭이 올린 글·좋아요·댓글이 새로고침 없이 보이게 저장소 변경을 듣는다
       if (!this.storageOn) { this.storageOn = true; addEventListener('storage', (e) => { if (!Caps.db && (e.key === 'golmok:posts' || e.key === null)) { this.posts = Local.posts(); this.emit(); } }); }
     }
+  },
+  // 게시판이 열려 있을 때만 읽는다: 열 때 즉시 1회 + 열려 있는 동안 60초마다(어댑터가 숨은 탭은 건너뜀), 닫으면 그만둔다
+  // 열림 상태가 바뀔 때만 동작한다: 다시 그리기(renderBoard)가 매번 불러도 아무것도 하지 않아 emit→다시 그리기 반복이 없다 (M26-18)
+  watch(open) {
+    open = !!open;
+    if (open === !!this.opened) return;
+    this.opened = open;
+    if (!open) { const u = this.unsub; this.unsub = null; if (u) { try { u(); } catch (e) {} } return; }
+    if (!Caps.db) { this.posts = Local.posts(); this.status = 'ready'; this.emit(); return; }
+    if (this.status !== 'ready') this.status = 'loading'; // 한 번 읽은 뒤 다시 열면 이전 글을 보이며 갱신
+    let u = null;
+    try {
+      u = Caps.db.collection('posts').orderBy('createdAt', 'desc').limit(60).onSnapshot((snap) => {
+        this.posts = snap.docs.map((d) => ({ id: d.id, ...d.data() })); this.status = 'ready'; this.emit();
+      }, () => { if (this.status !== 'ready') { this.posts = []; this.status = 'error'; } this.emit(); });
+    } catch (e) { if (this.status !== 'ready') { this.posts = []; this.status = 'error'; } this.emit(); return; } // 닫았다 다시 열면 재시도
+    if (!this.opened) { if (typeof u === 'function') { try { u(); } catch (e) {} } return; } // 구독 중(동기 콜백) 닫혔으면 남기지 않는다
+    this.unsub = typeof u === 'function' ? u : null;
   },
   async add(post) {
     if (Caps.db) { const ref = await Caps.db.collection('posts').add(post); return ref.id; }

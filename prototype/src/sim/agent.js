@@ -4,6 +4,7 @@ import { ACTIONS, BOUNDS, REACTIONS, STEP } from '../core/behavior.js';
 import { REACT_META } from '../core/touch_rules.js';
 import { TAU, angDiff, clamp, damp, dampAngle, lerp, makeRng, smooth } from '../core/util.js';
 import { Clock } from '../state/clock.js';
+import { worldNow } from '../state/world_time.js';
 import { PoseQueue, blendPose } from '../core/pose_plan.js';
 import { PARAM_KEYS, poseTarget } from '../render/poses.js';
 import { PS, hopTick, leaveSteps, noteAct, propFrameTick, resetSlot, slotReactSteps } from '../core/prop_actions.js';
@@ -97,6 +98,7 @@ export class CatAgent {
       this.beginEntry(Clock.entryAt(this.cat, now).entry, true);
       return;
     }
+    if (!this.sim && now < this.entry.t0 - 2000) { this.enterClock(now); return; } // 세계 시각이 뒤로 점프(서버 보정이 늦게 옴): 다시 계산해서 이어 붙임
     if (now >= this.entry.t1) {
       if (!this.sim && now - this.entry.t1 > 10000) this.enterClock(now); // 탭을 오래 비웠다 돌아온 경우: 다시 계산해서 이어 붙임
       else this.beginEntry(Clock.entryAt(this.cat, now).entry);
@@ -111,7 +113,7 @@ export class CatAgent {
   }
   // 어드민: 지금 상태로 뽑은 행동을 실행하고 일정은 잠시 멈춤 (resumeSchedule로 복귀)
   playManual(k) { this.play(k); this.override = false; this.manual = true; this.steps.push(STEP.hold()); }
-  resumeSchedule() { this.manual = false; this.repeatKey = null; this.override = false; this.beginEntry(Clock.entryAt(this.cat, Date.now()).entry, true); }
+  resumeSchedule() { this.manual = false; this.repeatKey = null; this.override = false; this.beginEntry(Clock.entryAt(this.cat, worldNow()).entry, true); }
   get scale() { return this.v.dim.scale; }
   get T() { return this.pq.T; }
   // 자세 전환: 몸 회전이 크면 PoseQueue 가 단계로 나눈다 (M4-6). 단계마다 plant 도 맞춘다
@@ -194,7 +196,7 @@ export class CatAgent {
     this.E = clamp(this.E - dt * (moving ? 0.012 * (this.move.speed > 2 ? 3 : 1) : 0.002), 0, 1);
     this.B = clamp(this.B + dt * (moving ? -0.02 : 0.006), 0, 1);
     // 세계 시계: 일정이 바뀔 때가 되었는지
-    if (this.clk && !this.ext) { if (this.sim) this.simNow += dt * 1000; this.clockTick(this.sim ? this.simNow : Date.now()); }
+    if (this.clk && !this.ext) { if (this.sim) this.simNow += dt * 1000; this.clockTick(this.sim ? this.simNow : worldNow()); }
     // 단계 진행 (만남 중에는 Encounter 단계표가 대신한다)
     if (this.enc) { this.ov = {}; this.encTick(dt); }
     else {

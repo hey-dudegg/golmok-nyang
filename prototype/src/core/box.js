@@ -35,3 +35,17 @@ export function validateBoxPayload(p) {
   if (name !== null && name !== undefined && !boxNameOk(name)) return null;
   return { code, id, placed, until, seed, name: name == null ? null : name.trim(), at: Number.isFinite(at) ? at : null };
 }
+
+// 세계 시계용 보정 (M26-18): 기기 시각과 서버 시각 차이가 60초 미만이면 0(정상 기기는 그대로), 그 이상이면 서버 보정을 쓴다
+export const WORLD_SKEW_MS = 60000;
+export const worldOffset = (offset) => { const o = Number(offset); return Number.isFinite(o) && Math.abs(o) >= WORLD_SKEW_MS ? o : 0; };
+// 이력 폭: 60초 이상이면 켜고, 켜진 뒤에는 50초 미만이 되어야 끈다 (경계에서 깜빡이지 않게)
+export const WORLD_SKEW_OFF_MS = 50000;
+export const worldSkewOn = (offset, wasOn) => { const o = Number(offset); return Number.isFinite(o) && Math.abs(o) >= (wasOn ? WORLD_SKEW_OFF_MS : WORLD_SKEW_MS); };
+// 왕복 측정: 왕복 5초 이하, 단조 시계(perf)와 기기 시각 왕복 차이 2초 이하일 때만 채택. 기준은 왕복의 중간 시각. 아니면 null
+export const WORLD_RTT_MAX_MS = 5000, WORLD_CLOCK_JUMP_MS = 2000;
+export const measureSkew = (serverMs, t0, t1, p0, p1) => {
+  const rtt = p1 - p0;
+  if (![serverMs, t0, t1, p0, p1].every(Number.isFinite) || rtt < 0 || rtt > WORLD_RTT_MAX_MS || Math.abs((t1 - t0) - rtt) > WORLD_CLOCK_JUMP_MS) return null;
+  return serverMs - (t0 + t1) / 2;
+};

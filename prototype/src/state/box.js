@@ -1,6 +1,6 @@
 // 상자 놓기 상태 (M6-4, 설계 docs/design/상자_놓기_설계.md 3·4장). 지금 보는 시/도의 상자 하나만 들고 있다(Q3). DOM·three 없음.
 // 구독: Box.on(f) -> 해제 함수, f(box|null, why). Box.get() 은 지금 살아 있는 상자(또는 null). why: place(내가 놓음)·recv(방송)·sync(목록)·expire(만료)·region(지역 바뀜)
-import { validateBoxPayload, serverNow, boxActive, boxRemainMs, boxRemainText, boxLabel } from '../core/box.js';
+import { validateBoxPayload, measureSkew, serverNow, boxActive, boxRemainMs, boxRemainText, boxLabel } from '../core/box.js';
 
 export const BOX_POLL_MS = 60000; // Q5: 방송이 못 닿아도 60초마다 box_list 로 맞춘다
 export const BOX_TEXT = {
@@ -29,8 +29,9 @@ export function boxView(box, nowMs, o = {}) {
   return { phase: o.editing ? 'editing' : 'empty', text: '상자 놓아 주기', canPlace: true, canReport: false };
 }
 
+const perfNow = () => (typeof performance !== 'undefined' ? performance.now() : Date.now());
 export const Box = {
-  caps: null, region: null, box: null, offset: 0, subs: [], timer: null, poll: null, started: false,
+  caps: null, region: null, box: null, offset: 0, skew: null, subs: [], timer: null, poll: null, started: false,
   init(caps) {
     if (this.started) return; this.started = true; this.caps = caps;
     if (caps.room) {
@@ -41,6 +42,7 @@ export const Box = {
     this.poll = setInterval(() => { if (!(typeof document !== 'undefined' && document.hidden)) this.refresh(); }, BOX_POLL_MS);
     if (typeof document !== 'undefined') document.addEventListener('visibilitychange', () => { if (!document.hidden) this.refresh(); });
   },
+  measure(r, t0, p0) { const k = measureSkew(r && r.now, t0, Date.now(), p0, perfNow()); if (k != null) this.skew = k; }, // 세계 시계용(M26-18): 응답 왕복만
   enabled() { return !!(this.caps && this.caps.box); },
   live() { return this.enabled() && !(this.caps.room && this.caps.room.live === false); },
   now() { return serverNow(this.offset, Date.now()); },
@@ -62,7 +64,7 @@ export const Box = {
     if (!this.enabled() || !this.region) return;
     const region = this.region;
     try {
-      const r = await this.caps.box.list(); if (region !== this.region) return;
+      const t0 = Date.now(), p0 = perfNow(), r = await this.caps.box.list(); this.measure(r, t0, p0); if (region !== this.region) return;
       this.offset = r.now - Date.now();
       const mine = r.boxes.find((b) => b.code === region) || null;
       this.set(mine && boxActive(mine, this.now()) ? mine : null, 'sync');
@@ -76,7 +78,7 @@ export const Box = {
   },
   async place(name) { // 오류는 그대로 던진다(Error.code). 성공하면 내 상자로 반영
     if (!this.enabled()) { const e = new Error('network'); e.code = 'network'; throw e; }
-    const r = await this.caps.box.place(this.region, name);
+    const t0 = Date.now(), p0 = perfNow(), r = await this.caps.box.place(this.region, name); this.measure(r, t0, p0);
     this.offset = r.now - Date.now(); this.set({ ...r.box, mine: true }, 'place'); return r.box;
   },
   async report(id) { if (this.enabled() && this.caps.box.report) await this.caps.box.report(id); },

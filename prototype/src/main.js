@@ -9,7 +9,7 @@ import { RECIPE_SAMPLES, RLIM, RV, parseRecipeText, recipePrompt, validateRecipe
 import { THEME_LABEL, sggShort, themeFor } from './core/regions.js';
 import { sunPosition } from './core/time.js';
 import { EMO_POL, REACT_META, THOUGHTS, TOUCH_TYPES, petPolarityWeights, resolveRule, ruleReaction, touchType } from './core/touch_rules.js';
-import { clamp, damp, makeRng, smooth } from './core/util.js';
+import { damp, makeRng, smooth } from './core/util.js';
 import { initCaps, Caps } from './adapters/caps.js';
 import { captchaPace } from './adapters/turnstile.js';
 import { LandmarkData } from './adapters/landmarks_data.js';
@@ -44,9 +44,12 @@ import { BoxUi } from './ui/box.js';
 import { bootAfterCaps, bootErrText } from './app/boot.js';
 import { AppInteract } from './app/interact.js';
 import { AppVisit } from './app/visit.js';
+import { AppWorld } from './app/world_rules.js';
+import { worldNow } from './state/world_time.js';
+import { setupGlLoss } from './app/gl_loss.js';
+import { installErrLog } from './app/err_log.js';
 import { WxUI } from './app/weather_ui.js';
 import { AppProps } from './app/props_app.js';
-import { rectHit, rectPush } from './core/props.js';
 
 // ───────────────────────── 앱 ─────────────────────────
 const IS_TOUCH = matchMedia('(pointer: coarse)').matches;
@@ -97,7 +100,7 @@ class App {
     this.goDong(first, undefined, { nosave: !!linked });
     WxUI.init(this);
     this.renderMember();
-    this.last = performance.now();
+    this.last = performance.now(); setupGlLoss(this, { canvas: this.canvas, gl: () => this.s.renderer.getContext() });
     requestAnimationFrame((t) => this.frame(t));
     const step = (n, f) => [n, f]; // 한 단계가 실패해도 다음 단계(특히 Live·BoxUi)는 부른다 (M26-14)
     bootAfterCaps(initCaps(), [step('notice', () => { if (Caps.notice) toast(Caps.notice); }), step('member', () => Member.load()), step('bonds', () => Bonds.load()), step('recipes', () => Recipes.init()), step('board', () => Board.start()), step('names', () => { if (this.dong) Names.watch(this.dong.c, true); }), step('member_ui', () => this.renderMember()), step('card', () => renderCard(this)), step('live', () => Live.init(this)), step('box', () => BoxUi.init(this)), step('admin', () => AdminPanel.init(this))],
@@ -175,7 +178,7 @@ class App {
     if (focusCatId || !narrow) setTimeout(() => { if (this.mascot && !this.mascot.hidden && this.dong === d) this.select(this.mascot, true); }, focusCatId ? 300 : 1400);
     if (this.boardOpen) renderBoard(this);
   }
-  clockMs() { return Date.now(); }
+  clockMs() { return worldNow(); } // 세계 시각: 기기 시각이 크게 틀리면 서버 보정 (M26-18)
   // ── 명소 배경 (R-17): 이번 주 후보(D-27). lmPreview 는 어드민 미리보기(주차 오프셋·후보 강제) ──
   landmarkSel(d) { return landmarkFor(d.c, this.previewTime || this.clockMs(), { data: LandmarkData.get(), ...(this.lmPreview || {}) }); }
   refreshBackdrop(force) {
@@ -193,7 +196,7 @@ class App {
     this.goDong(d, catId);
   }
   updateClock() {
-    const now = this.previewTime ? new Date(this.previewTime) : TEST.hour != null ? new Date(Date.UTC(2026, 9, 10, +TEST.hour - 9, 0)) : new Date();
+    const now = this.previewTime ? new Date(this.previewTime) : TEST.hour != null ? new Date(Date.UTC(2026, 9, 10, +TEST.hour - 9, 0)) : new Date(this.clockMs());
     this.refreshBackdrop(); // 주가 바뀌면(월요일 00:00 KST) 다음 후보로
     WxUI.scene(this); // 날씨 (M3-d·e): 값이 없으면 맑음·칸 숨김
     this.s.setTime(now, this.dong.lat, this.dong.lng); WxUI.panel(this);
@@ -208,60 +211,6 @@ class App {
     else { label = hh >= 3 && hh < 6 ? '새벽' : '밤'; col = '#5d74b8'; }
     $('#clockT').textContent = `${hh < 12 ? '오전' : '오후'} ${((hh + 11) % 12) + 1}:${String(mm).padStart(2, '0')}`;
     $('#clockL').textContent = label; $('#clockDot').style.background = col;
-  }
-  // ── 세계 규칙 ──
-  blocked(x, z, r) {
-    if (x < BOUNDS.x0 || x > BOUNDS.x1 || z < BOUNDS.z0 || z > BOUNDS.z1) return true;
-    for (const o of this.s.obstacles) { if (o.wall) { if (z < o.z + 0.3 + r) return true; } else if (o.hx !== undefined) { if (rectHit(o, x, z, r * 0.5)) return true; } else if (Math.hypot(x - o.x, z - o.z) < o.r + r * 0.5) return true; }
-    return false;
-  }
-  resolve(a, x, z) {
-    let stuck = false;
-    for (const o of this.s.obstacles) {
-      if (o.wall) { if (z < o.z + 0.32) z = o.z + 0.32; continue; }
-      if (o.hx !== undefined) { if (o.id === a.layer) continue; const q = rectPush(o, x, z, 0.08); if (q) { x = q.x; z = q.z; stuck = true; } continue; } // 오브젝트 사각형 (M3-6). 차 밑에 든 고양이(layer)는 통과
-      const dx = x - o.x, dz = z - o.z, d = Math.hypot(dx, dz), m = o.r + 0.08;
-      if (d < m) { x = o.x + (dx / (d || 1)) * m; z = o.z + (dz / (d || 1)) * m; stuck = true; }
-    }
-    for (const o of this.agents) {
-      if (o === a || o.hidden || Math.abs(o.y - a.y) >= 0.2) continue; // 높이가 다르면(차 위·아래) 겹침 밀기 없음
-      const dx = x - o.x, dz = z - o.z, d = Math.hypot(dx, dz), m = 0.17 * (a.scale + o.scale);
-      if (d < m && d > 1e-4) { x += (dx / d) * (m - d) * 0.5; z += (dz / d) * (m - d) * 0.5; }
-    }
-    x = clamp(x, BOUNDS.x0, BOUNDS.x1); z = clamp(z, BOUNDS.z0, BOUNDS.z1);
-    return { x, z, stuck };
-  }
-  youPoint() {
-    const c = this.s.camera.position, t = this.s.controls.target;
-    const dx = t.x - c.x, dz = t.z - c.z, L = Math.hypot(dx, dz) || 1;
-    const k = clamp(L * 0.42, 0.3, 1.4);
-    return { x: clamp(c.x + dx / L * k, BOUNDS.x0, BOUNDS.x1), z: clamp(c.z + dz / L * k, BOUNDS.z0, BOUNDS.z1), y: 0 };
-  }
-  // ── 입력 ──
-  bindInput() {
-    let down = null;
-    this.canvas.addEventListener('pointerdown', (e) => { down = { x: e.clientX, y: e.clientY, t: performance.now() }; });
-    this.canvas.addEventListener('pointerup', (e) => {
-      if (!down) return; const moved = Math.hypot(e.clientX - down.x, e.clientY - down.y);
-      if (moved < 7 && performance.now() - down.t < 500) this.pick(e.clientX, e.clientY);
-      down = null;
-    });
-    this.s.controls.addEventListener('start', () => { this.camAnim = null; });
-  }
-  pick(px, py) {
-    let best = null, bd = 1e9;
-    const v = new THREE.Vector3();
-    for (const a of this.agents) {
-      if (a.hidden) continue;
-      a.v.rig.chest.getWorldPosition(v); v.project(this.s.camera);
-      if (v.z > 1) continue;
-      const sx = (v.x * 0.5 + 0.5) * innerWidth, sy = (-v.y * 0.5 + 0.5) * innerHeight;
-      const dist = this.s.camera.position.distanceTo(a.v.root.position);
-      const rad = 70 * a.scale / Math.max(dist, 0.4) * 2.2 + 18;
-      const d = Math.hypot(sx - px, sy - py);
-      if (d < rad && d < bd) { bd = d; best = a; }
-    }
-    if (best) this.select(best, true);
   }
   select(a, focus) {
     this.selected = a;
@@ -279,6 +228,7 @@ class App {
   // ── 매 프레임 ──
   frame(now) {
     if (TEST.still && this.frames >= TEST.still) { window.__still = true; return; }
+    if (this.glLost) { requestAnimationFrame((t) => this.frame(t)); return; } // 컨텍스트 손실 중: 그리지 않고 복구를 기다린다 (M26-18)
     if (captchaPace.hold(now)) { requestAnimationFrame((t) => this.frame(t)); return; } // 캡차 대기 중 느린 기기만 (M26-5)
     this.frames = (this.frames || 0) + 1;
     requestAnimationFrame((t) => this.frame(t));
@@ -287,7 +237,7 @@ class App {
     if (this.enc) this.enc.step(dt * (this.speed || 1)); // 만남 단계표를 먼저 흘려 두 마리가 같은 단계를 보게 한다
     for (const a of this.agents.slice()) if (!a.hidden) a.update(dt * (this.speed || 1));
     this.s.critters.tick(this.agents, dt);
-    if (now - (this.tripAt || 0) > 250) { this.tripAt = now; this.tripTick(Date.now()); } // 실제 시계 기준 0.25초마다
+    if (now - (this.tripAt || 0) > 250) { this.tripAt = now; this.tripTick(worldNow()); } // 세계 시계 기준 0.25초마다
     this.visitFrame(dt);
     // 카메라
     if (this.camAnim) {
@@ -344,13 +294,10 @@ class App {
   }
 }
 // 나눈 부분(놀러가기·교감)을 App 에 붙인다. 메서드 속성(열거 안 됨)을 그대로 옮겨 class 안에 있던 것과 같게 한다
-for (const Part of [AppVisit, AppInteract, AppProps]) for (const k of Object.getOwnPropertyNames(Part.prototype)) if (k !== 'constructor') Object.defineProperty(App.prototype, k, Object.getOwnPropertyDescriptor(Part.prototype, k));
+for (const Part of [AppVisit, AppInteract, AppProps, AppWorld]) for (const k of Object.getOwnPropertyNames(Part.prototype)) if (k !== 'constructor') Object.defineProperty(App.prototype, k, Object.getOwnPropertyDescriptor(Part.prototype, k));
 Recipes.notify = (msg) => toast(msg);
 // 전역 오류 → 로그(L-3). 이 경로가 다시 던져도 앱은 멈추지 않는다. 메시지·파일명은 logger가 마스킹, 글·id는 싣지 않는다
-const logErr = (code, msg, ctx) => { try { Caps.log.error('client', code, msg, ctx); } catch (e) {} };
-window.addEventListener('error', (e) => logErr('js_error', e && e.message, { file: e && e.filename ? String(e.filename).split('/').pop().split('?')[0] : undefined }));
-window.addEventListener('unhandledrejection', (e) => logErr('js_error', 'unhandled: ' + ((e && e.reason && e.reason.message) || (e && e.reason) || '')));
-if (isTestHost(location.hostname)) window.__log = { buffer: () => Caps.log.buffer(), clear: () => Caps.log.clear(), error: logErr }; // 시험용 모의 버퍼 읽기
+const logErr = installErrLog();
 const app = new App();
 if (isTestHost(location.hostname)) { window.__app = app; if (new URLSearchParams(location.search).has('admin')) { window.__trips = Trips; window.__TRIP = TRIP; window.__inter = { Names, NAME_RULE, dongPopulation, resolveRule, ruleReaction, REACT_META, THOUGHTS, EMO_POL, TOUCH_TYPES, touchType, petPolarityWeights, makeGenome, makeRng, REACTIONS, makePersonality }; window.__recipe = { validateRecipe, parseRecipeText, Recipes, RecipeStore, recipePrompt, RV, RLIM, RECIPE_SAMPLES, ACTIONS, Clock, STEP }; window.__pose = { CatView, makeGenome, makeRng, POSES, poseTarget, catDims, buildRig, applyPose, GROUND_SINK }; window.__lm = { LandmarkData, landmarkFor, landmarkLabel, VIEW_MODES }; } // 시험용 노출은 ?admin일 때만
 window.__advance = (n) => { TEST.still = (app.frames || 0) + n; window.__still = false; app.last = performance.now(); requestAnimationFrame((t) => app.frame(t)); }; }

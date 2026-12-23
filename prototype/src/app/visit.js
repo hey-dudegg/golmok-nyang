@@ -4,6 +4,7 @@ import { ACTIONS, BOUNDS, STEP } from '../core/behavior.js';
 import { clamp, makeRng } from '../core/util.js';
 import { leaveSteps, pickSlot, resetSlot } from '../core/prop_actions.js';
 import { Clock } from '../state/clock.js';
+import { worldNow } from '../state/world_time.js';
 import { CatView } from '../render/cat_model.js';
 import { CatAgent } from '../sim/agent.js';
 import { Encounter } from '../sim/encounter.js';
@@ -90,7 +91,7 @@ export class AppVisit {
   endEnc(E) {
     const host = E.host, guest = E.guest;
     host.enc = null; host.ext = false; host._ph = null; host._lv = null; host.lookAt = null; host.steps = []; host.step = null; host.move = null; host.arrived = true;
-    host.beginEntry(Clock.entryAt(host.cat, Date.now()).entry, true);
+    host.beginEntry(Clock.entryAt(host.cat, worldNow()).entry, true);
     if (E.hideKey && ACTIONS.underHide && !host.slot && pickSlot(host, 'underHide')) { host.runAction('underHide'); host.override = true; } // 진 쪽이 차 밑으로 숨음 (끝나면 일정 복귀)
     this.removeAgent(guest);
     if (this.enc === E) this.enc = null;
@@ -109,17 +110,17 @@ export class AppVisit {
   // 어드민 시험: 지금 손님이 오게 / 지금 내 마스코트를 내보내기 / 바로 돌아오기
   forceVisit(from, kind, step) {
     if (from === this.dong.c) return toast('손님이 올 다른 지역을 골라 주세요');
-    const now = Date.now();
+    const now = worldNow();
     if (this.enc) this.abortEnc();
     this.forced = { type: 'visit', step: !!step, trip: Trips.make(from, this.dong.c, now, 90, kind, 'f' + now) };
     this.tripTick(now);
   }
   forceAway() {
-    const now = Date.now(); if (this.enc) this.abortEnc();
+    const now = worldNow(); if (this.enc) this.abortEnc();
     this.forced = { type: 'away', trip: Trips.make(this.dong.c, Trips.neighbors(this.dong.c)[0] || '11', now, 90, 'fight', 'f' + now) };
     this.tripTick(now);
   }
-  returnNow() { const now = Date.now(); if (this.away) { this.forced = { type: 'none', trip: { t1: now + 120000 } }; this.tripTick(now); } }
+  returnNow() { const now = worldNow(); if (this.away) { this.forced = { type: 'none', trip: { t1: now + 120000 } }; this.tripTick(now); } }
   // 자리 비운 지역의 표지판 (행선지는 쓰지 않는다)
   makeSign() {
     const c = document.createElement('canvas'); c.width = 512; c.height = 280; const x = c.getContext('2d');

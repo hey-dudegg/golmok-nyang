@@ -14,9 +14,8 @@
 | M26-9 | 그림 경로 uid 제거(D-134) 설계·구현, 로컬만 | architect·developer | D-134 R-19 | 완료(테스트 DB SQL 성공) |
 | M26-10·11 | 날씨 best_match 대체 / 60초 실패 캐시 | developer | D-135 R-22 R-19 | 완료·test 푸시 |
 | M26-12~14 | 레드팀 리뷰(상2·중12) / 90일 정리·이름 복구·안내문 / 시작 오류 격리 | security·architect·developer | R-19 D-136 D-104 R-12 | 완료·test 푸시 |
-| M26-15 | 이름 지을 때 만 14세 확인 1회 | developer | D-139 R-07 | 완료·test 푸시 |
-| M26-16 | 삭제 요청 처리 SQL·DB 백업·복구 절차 | developer | D-140 D-132 R-07 R-20 | 완료·test 푸시(실서버 복구 미확인) |
-| M26-17 | 의견 보내기 스팸 방지(Turnstile 확인) | developer | R-16 R-19 | 완료·test 푸시(비밀 키는 사용자) |
+| M26-15~17 | 이름 14세 확인 / 삭제 요청 SQL·백업(실서버 복구 미확인) / 의견 Turnstile(키는 사용자) | developer | D-139 D-140 D-132 R-16 | 완료·test 푸시 |
+| M26-18·19 | 화면 멈춤 안내·게시판·시각 보정·main.js 분할 / 무응답 제한·vendor 대조 | developer·debugger | R-09 R-19 D-47 | 완료·test 푸시 |
 | 이월 | 화면 확인: 일어서기·★11개·교감 털 / 백업 L-5~7 / 폰 7-1 | 사용자 | R-25 R-20 | 사용자 대기 |
 ## 역할별 현황
 | 역할 | 상태 | 진행 중 | 마지막 반영 D |

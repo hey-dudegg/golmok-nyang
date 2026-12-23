@@ -5,6 +5,7 @@ import { regionFull } from '../core/regions.js';
 import { PET_PARTS } from '../core/touch_rules.js';
 import { clamp } from '../core/util.js';
 import { Clock } from '../state/clock.js';
+import { worldNow } from '../state/world_time.js';
 import { Bonds } from '../state/members.js';
 import { askCat } from '../sim/ask_cat.js';
 import { openCapture } from '../ui/board.js';
@@ -98,7 +99,7 @@ export class AppInteract {
     // 이름표 띠
     x.fillStyle = '#1f3d78'; x.fillRect(0, H0, c.width, strip);
     const a = this.selected;
-    const kst = new Date(Date.now() + 9 * 3600000);
+    const kst = new Date(worldNow() + 9 * 3600000);
     const ds = `${kst.getUTCFullYear()}.${String(kst.getUTCMonth() + 1).padStart(2, '0')}.${String(kst.getUTCDate()).padStart(2, '0')} ${String(kst.getUTCHours()).padStart(2, '0')}:${String(kst.getUTCMinutes()).padStart(2, '0')}`;
     x.fillStyle = '#f2f5fb'; x.textBaseline = 'middle';
     x.font = `700 ${Math.round(strip * 0.42)}px "Gowun Batang","Noto Serif KR",serif`;

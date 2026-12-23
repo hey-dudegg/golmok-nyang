@@ -2,6 +2,7 @@
 import { BOUNDS } from '../core/behavior.js';
 import { TAU, clamp, makeRng } from '../core/util.js';
 import { TRIP } from './trips.js';
+import { worldNow } from '../state/world_time.js';
 import { PS, pickSlot } from '../core/prop_actions.js';
 import { detourVia } from '../core/detour.js';
 
@@ -135,7 +136,7 @@ export class Encounter {
   // 매 프레임 (앱이 부름). wall이면 시계(지금 - 시작)를 따르고, manual이면 dt만큼 흘러가며 멈춤·다음 단계가 된다.
   step(dt) {
     if (this.done) return;
-    const target = this.wall ? (Date.now() - this.trip.t0) / 1000 : this.paused ? this.t : this.t + dt;
+    const target = this.wall ? (worldNow() - this.trip.t0) / 1000 : this.paused ? this.t : this.t + dt;
     if (target - this.t > 1.2) this.ffTo(target); else this.t = target;
     const ph = this.phaseAt(this.t);
     if (this.stepMode && !this.wall && !this.paused && ph !== this.ph && this.t < this.dur) { this.paused = true; this.t = ph.t0 + 0.001; } // 단계가 바뀌는 곳에서 멈춤
