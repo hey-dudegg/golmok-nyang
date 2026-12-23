@@ -93,7 +93,8 @@ begin
   end if;
   select count(*) filter (where vote = 'up'), count(*) filter (where vote = 'down') into v_up, v_down
     from public.name_votes where name_id = p_name_id;
-  update public.names2 set up = v_up, down = v_down, status = case when v_down > v_up then 'removed' else status end
+  update public.names2 set up = v_up, down = v_down, status = case when v_down > v_up then 'removed' else status end,
+    hidden_at = case when v_down > v_up and status <> 'removed' then now() else hidden_at end
    where id = p_name_id returning status into v_status;
   return jsonb_build_object('up', v_up, 'down', v_down, 'status', v_status, 'gone', v_status <> 'ok');
 end $$;

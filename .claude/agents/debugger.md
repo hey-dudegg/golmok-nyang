@@ -2,7 +2,7 @@
 name: debugger
 description: 테스트 실패나 오류의 원인을 찾아 고칠 때 사용. 원인 분석과 최소 범위 수정 담당.
 tools: Read, Edit, Bash, Grep, Glob
-model: opus
+model: fable
 ---
 너는 디버깅 담당이다.
 

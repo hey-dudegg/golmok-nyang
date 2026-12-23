@@ -50,7 +50,7 @@ test('Open-Meteo 오류: 직전 값이 있으면 stale, 없으면 503', async ()
   const first = await run(badF(), c);
   assert.equal(first.res.status, 503); assert.deepEqual(first.j, { v: 1, err: 'upstream' });
   assert.equal(first.res.headers.get('Cache-Control'), 'no-store');
-  await run(okF(), c, T0);
+  await run(okF(), c, T0 + 61000);
   for (const f of [badF(), throwF(), okF({ error: true })]) {
     const s = await run(f, c, T0 + SLOT_MS);
     assert.equal(s.res.status, 200); assert.equal(s.j.stale, true); assert.equal(s.j.at, Math.floor(T0 / SLOT_MS) * SLOT_MS);
@@ -84,7 +84,7 @@ test('바깥 호출 시간 초과: 중단 신호로 끊고 기존 오류 경로(
   const go = async (f, now) => { const res = await onRequest({ request: new Request(URL_), now, fetchImpl: f, cache: c, timeoutMs: 20 }); return { res, j: await res.json() }; };
   const a = await go(hangF(), T0);
   assert.equal(a.res.status, 503); assert.deepEqual(a.j, { v: 1, err: 'upstream' });
-  await run(okF(), c, T0);
+  await run(okF(), c, T0 + 61000);
   const b = await go(hangF(), T0 + SLOT_MS);
   assert.equal(b.res.status, 200); assert.equal(b.j.stale, true);
 });
@@ -125,4 +125,37 @@ test('D-135 표기: best 는 기상청 모델이라 쓰지 않고, src 없는 �
   const t = (src) => { const el = mk(); renderWxPanel(el, { wx: { kind: 'clear', amt: 0, t: 5, at: T0, ...(src ? { src } : {}) }, hops: 0 }, false); return el.title; };
   assert.doesNotMatch(t('best'), /기상청/); assert.match(t('best'), /Open-Meteo/);
   assert.match(t('kma'), /기상청 모델/); assert.match(t(undefined), /기상청 모델/);
+});
+test('M26-11 실패 60초 캐시: 둘 다 빔 -> 60초 안 상류 0회, 60초 뒤 재호출', async () => {
+  _resetForTest(); const f = byModel(EMPTY, EMPTY), c = mkCache();
+  const a = await run(f, c); assert.equal(a.res.status, 503); assert.equal(f.calls.length, 2);
+  const b = await run(f, c, T0 + 30000); assert.equal(b.res.status, 503); assert.deepEqual(b.j, { v: 1, err: 'upstream' }); assert.equal(f.calls.length, 2);
+  assert.equal(b.res.headers.get('Cache-Control'), 'no-store');
+  await run(f, c, T0 + 61000); assert.equal(f.calls.length, 4);
+});
+test('M26-11 500·예외·429도 60초 기억, cache 없으면 메모리 보조', async () => {
+  for (const mk of [badF, throwF, () => mkFetch(async () => new Response('x', { status: 429 }))]) {
+    for (const c of [mkCache(), null]) {
+      _resetForTest(); const f = mk();
+      await run(f, c); await run(f, c, T0 + 10000); assert.equal(f.calls.length, 1);
+      await run(f, c, T0 + 61000); assert.equal(f.calls.length, 2);
+    }
+  }
+});
+test('M26-11 실패 중 이전 값이 있으면 stale 200, 성공하면 정상 복귀', async () => {
+  _resetForTest(); const c = mkCache();
+  await run(okF(), c);
+  const f = badF(); const a = await run(f, c, T0 + SLOT_MS); assert.equal(a.j.stale, true);
+  const b = await run(f, c, T0 + SLOT_MS + 20000); assert.equal(b.res.status, 200); assert.equal(b.j.stale, true); assert.equal(f.calls.length, 1);
+  const g = okF(); const n = await run(g, c, T0 + SLOT_MS + 61000);
+  assert.equal(n.res.status, 200); assert.equal(n.j.stale, undefined); assert.equal(g.calls.length, 1);
+});
+test('M26-11 slot 적중이 실패 표시보다 먼저, cache 예외여도 응답 정상', async () => {
+  _resetForTest(); const c = mkCache(); await run(okF(), c);
+  c.m.set('https://site.example/api/weather?level=sido&fail=1', new Response(JSON.stringify({ until: T0 + 99999999 })));
+  const f = okF(); const a = await run(f, c, T0 + 1000); assert.equal(a.res.status, 200); assert.equal(f.calls.length, 0);
+  _resetForTest(); const bad = { match: async () => { throw new Error('c'); }, put: async () => { throw new Error('c'); } };
+  const g = badF(); const r = await run(g, bad); assert.equal(r.res.status, 503);
+  await run(g, bad, T0 + 5000); assert.equal(g.calls.length, 1);
+  _resetForTest(); const h = okF(); assert.equal((await run(h, bad)).res.status, 200);
 });

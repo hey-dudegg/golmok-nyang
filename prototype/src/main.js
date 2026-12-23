@@ -41,6 +41,7 @@ import { initFindCat } from './ui/find_cat.js';
 import { openSignup, requireGate } from './ui/signup.js';
 import { Live, Promo } from './ui/together.js';
 import { BoxUi } from './ui/box.js';
+import { bootAfterCaps, bootErrText } from './app/boot.js';
 import { AppInteract } from './app/interact.js';
 import { AppVisit } from './app/visit.js';
 import { WxUI } from './app/weather_ui.js';
@@ -98,7 +99,9 @@ class App {
     this.renderMember();
     this.last = performance.now();
     requestAnimationFrame((t) => this.frame(t));
-    initCaps().then(async () => { if (Caps.notice) toast(Caps.notice); await Member.load(); await Bonds.load(); await Recipes.init(); Board.start(); if (this.dong) Names.watch(this.dong.c, true); this.renderMember(); renderCard(this); Live.init(this); BoxUi.init(this); await AdminPanel.init(this); });
+    const step = (n, f) => [n, f]; // 한 단계가 실패해도 다음 단계(특히 Live·BoxUi)는 부른다 (M26-14)
+    bootAfterCaps(initCaps(), [step('notice', () => { if (Caps.notice) toast(Caps.notice); }), step('member', () => Member.load()), step('bonds', () => Bonds.load()), step('recipes', () => Recipes.init()), step('board', () => Board.start()), step('names', () => { if (this.dong) Names.watch(this.dong.c, true); }), step('member_ui', () => this.renderMember()), step('card', () => renderCard(this)), step('live', () => Live.init(this)), step('box', () => BoxUi.init(this)), step('admin', () => AdminPanel.init(this))],
+      (n, e) => logErr('js_error', 'boot ' + n + ': ' + bootErrText(e), { ev: n }), () => { Caps.ready = true; });
     Live.render(); // 접속 중 표시(사람 수 숨김·홍보 잠깐 못 누름, 8-6). 접속이 끝나면 Live.init 이 다시 그린다
     setInterval(() => this.updateClock(), 30000);
     addEventListener('hashchange', () => { const d = REGIONS.unitOf(location.hash.replace('#', '')); if (d && d !== this.dong) this.goDong(d); });

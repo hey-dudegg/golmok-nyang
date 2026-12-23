@@ -74,12 +74,18 @@
 ## 10. 캡차 (Turnstile)
 - [x] Cloudflare → **Turnstile → Add widget**. 도메인은 `golmok-nyang.pages.dev`, `test.golmok-nyang.pages.dev`, 모드는 **Managed**
 - [x] **Site Key**는 팀장에게 전달합니다(공개값). 팀장이 앱에 넣어 배포합니다.
-- [ ] **Secret Key**는 Supabase 두 프로젝트의 Authentication → Captcha protection에만 넣습니다.
-- [ ] 앱 배포 **뒤에** Captcha를 켜고, 테스트 주소의 콘솔에 빨간 CSP 오류가 없는지 봅니다.
+- [x] (2026-12-20 테스트 접속 성공) 테스트 프로젝트: Authentication → Captcha protection에 **Secret Key**를 넣고 켭니다.
+- [ ] **운영 프로젝트**도 같은 방법으로 넣고 켭니다. **12번 병합 전에** 합니다(지금 운영 화면은 새 DB를 쓰지 않아 먼저 켜도 됩니다).
+- [ ] 테스트 주소의 콘솔에 빨간 CSP 오류가 없는지 봅니다.
 
 ## 11. 계정 보안 (권장)
 - [ ] GitHub, Cloudflare, Supabase에 2단계 인증을 켭니다.
 - [ ] Cloudflare에서 Web Analytics를 켜고, 무료 봇 차단(Bot Fight Mode)을 켭니다. 검색 노출 차단(noindex)은 시험 기간 동안 유지합니다(D-133).
+
+## 11-1. 운영 DB가 켜져 있는지 확인 (M26-12, 병합 전)
+- [ ] Supabase에서 `golmok-nyang`(운영)이 **Paused**가 아닌지 봅니다. 멈춰 있으면 Restore를 누릅니다. 정지 방지 예약은 `main`에 올라간 뒤부터 동작합니다.
+- [ ] 운영·테스트 모두 Realtime 설정의 **Allow public access가 꺼져 있는지** 다시 봅니다(3번에서 끔).
+- [ ] 운영 Authentication → Rate Limits에서 익명 로그인 한도 숫자를 봅니다. 숫자는 채팅으로 알려 주셔도 됩니다.
 
 ## 12. 운영 공개 (위가 모두 끝나고 팀장의 최종 보안 판정 뒤)
 - [ ] 팀장이 `test` → `main` 병합 PR을 만들면, 확인하고 병합합니다.

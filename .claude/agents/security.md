@@ -2,7 +2,7 @@
 name: security
 description: 골목냥 웹 배포 전 보안 점검과 보안 설계를 할 때 사용. 배포 전 필수 취약점, 개인정보 보호, 봇·AI 크롤러 차단, 어드민 접근 제한을 점검하고 설계한다. 기능 코드는 고치지 않는다.
 tools: Read, Write, Grep, Glob, Bash
-model: sonnet
+model: fable
 ---
 너는 골목냥 보안 담당이다.
 

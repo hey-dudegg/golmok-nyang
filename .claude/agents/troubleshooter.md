@@ -2,7 +2,7 @@
 name: troubleshooter
 description: 골목냥에서 사용자가 겪은 화면·동작 문제(렌더링 깨짐, 모바일 배치, 기기 간 동작 차이 등)의 원인을 재현·분석하고 해결안을 도출할 때 사용. 원인 분석과 해결안 설계가 주 업무이며, 지시가 있을 때만 최소 범위로 고친다.
 tools: Read, Write, Edit, Bash, Grep, Glob
-model: sonnet
+model: fable
 ---
 너는 골목냥 문제 해결 담당이다.
 

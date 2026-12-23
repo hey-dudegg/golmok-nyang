@@ -3,12 +3,13 @@
 > 초안입니다. 아래 "만들기 전 조건"이 모두 끝난 뒤 PR을 만듭니다. 병합과 운영 승인은 사용자가 합니다(D-22, D-38).
 
 ## 만들기 전 조건
-- [ ] 테스트 DB 접속 복구, `sql-apply`(test)가 check까지 성공 (M26-4)
-- [ ] M26-9 커밋·test 푸시 (D-134)
+- [x] 테스트 DB 접속 복구, `sql-apply`(test)가 check까지 성공 (M26-4)
+- [x] M26-9 커밋·test 푸시 (D-134)
 - [ ] Turnstile Site Key 반영, 테스트 주소 콘솔에 CSP 오류 없음 (M26-5)
 - [ ] 두 브라우저 실시간 확인 (M26-4, R-12)
-- [ ] 보안 최종 판정 통과 (M26-7, D-38)
-- [ ] GitHub `production` 환경: Required reviewers 지정, Secret 2개 입력 (USER_TODO 5번)
+- [x] 보안 최종 판정: 조건부 공개 가능, 상 항목 없음 (M26-7, D-38, 보안_점검_설계 16장)
+- [ ] 운영 Supabase Captcha protection 켜기 (병합 전, USER_TODO 10번)
+- [x] GitHub `production` 환경: Required reviewers 지정, Secret 2개 입력 (USER_TODO 5번)
 
 ## PR 본문 (test → main)
 **제목:** 2차 공개: Supabase 연결, 날씨·상자·캣타워, 새 행동, 보안 보완

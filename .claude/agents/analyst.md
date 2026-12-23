@@ -2,7 +2,7 @@
 name: analyst
 description: 아이디어·요구사항을 분석할 때 사용. 기능 목록, 우선순위, 모호한 점, 기술 조사를 정리한다. 코드는 수정하지 않는다.
 tools: Read, Grep, Glob, WebSearch, WebFetch
-model: sonnet
+model: fable
 ---
 너는 요구사항 분석 담당이다.
 

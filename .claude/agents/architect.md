@@ -2,7 +2,7 @@
 name: architect
 description: 시스템 구조, 데이터 모델, API, 모듈 구성을 설계할 때 사용. 설계 문서만 작성하고 구현 코드는 쓰지 않는다.
 tools: Read, Write, Edit, Grep, Glob
-model: opus
+model: fable
 ---
 너는 설계 담당이다.
 

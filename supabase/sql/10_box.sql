@@ -156,6 +156,7 @@ end $$;
 revoke all on function public.report(text, uuid) from public, anon;
 grant execute on function public.report(text, uuid) to authenticated;
 
+-- 이 함수는 05_moderation.sql 과 10_box.sql 에 함께 있으니 같이 고친다(나중에 실행한 10 이 덮어씀).
 create or replace function public.mod_list() returns jsonb
 language plpgsql stable security definer set search_path = '' as $$
 begin
@@ -164,7 +165,7 @@ begin
     select * from (
       select 'name'::text as kind, n.id as target, n.name as text, n.hidden_at,
              (select count(*) from public.reports r where r.kind = 'name' and r.target = n.id and not r.cleared) as reports
-        from public.names2 n where n.status = 'hidden'
+        from public.names2 n where n.status = 'hidden' or (n.status = 'removed' and n.hidden_at is not null)
       union all
       select 'post', p.id, left(p.body, 60), p.hidden_at,
              (select count(*) from public.reports r where r.kind = 'post' and r.target = p.id and not r.cleared)
@@ -182,12 +183,20 @@ end $$;
 revoke all on function public.mod_list() from public, anon;
 grant execute on function public.mod_list() to authenticated;
 
+-- 이 함수는 05_moderation.sql 과 10_box.sql 에 함께 있으니 같이 고친다(나중에 실행한 10 이 덮어씀).
 create or replace function public.mod_restore(p_kind text, p_target uuid) returns void
 language plpgsql security definer set search_path = '' as $$
 declare bx public.box_state;
 begin
   if not public.is_admin() then raise exception 'need_admin' using errcode = 'P0001'; end if;
-  if p_kind = 'name' then update public.names2 set status = 'ok', hidden_at = null where id = p_target and status = 'hidden';
+  if p_kind = 'name' then
+    -- 투표로 내려간 이름(removed + hidden_at)은 싫어요 표를 지우고 다시 세어 바로 다시 내려가지 않게 한다. 신고로 숨긴 이름(hidden)은 그대로.
+    if exists (select 1 from public.names2 where id = p_target and status = 'removed' and hidden_at is not null) then
+      delete from public.name_votes where name_id = p_target and vote = 'down';
+      update public.names2 set status = 'ok', hidden_at = null,
+             up = (select count(*) from public.name_votes where name_id = p_target and vote = 'up'), down = 0
+       where id = p_target and status = 'removed' and hidden_at is not null;
+    else update public.names2 set status = 'ok', hidden_at = null where id = p_target and status = 'hidden'; end if;
   elsif p_kind = 'post' then update public.posts set status = 'ok', hidden_at = null where id = p_target and status = 'hidden';
   elsif p_kind = 'comment' then update public.post_comments set status = 'ok', hidden_at = null where id = p_target and status = 'hidden';
   elsif p_kind = 'box' then update public.box_state set name_hidden = false where id = p_target and name_hidden returning * into bx;

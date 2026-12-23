@@ -134,12 +134,25 @@ begin
   perform gn_test.as_user('adm1', false);
   perform gn_test.allowed('07 어드민 daily_cleanup 허용', 'select public.daily_cleanup()');
   perform gn_test.back();
-  -- 정리는 익명 계정을 지우지 않는다: 8일 전에 만든 것처럼 바꿔도 남아 있어야 한다
+  -- 8일 전에 만든 익명 계정은 90일 전이 아니므로 남아 있어야 한다
   update auth.users set created_at = now() - interval '8 days' where id in (select uid from gn_test.ids where who like 'anon%');
   perform gn_test.as_user('adm1', false);
   perform gn_test.allowed('07 정리 실행(오래된 익명 계정 포함)', 'select public.daily_cleanup()');
   perform gn_test.back();
-  perform gn_test.eq('07 익명 계정은 정리에서 제외', $$select count(*)::text from auth.users where id in (select uid from gn_test.ids where who like 'anon%')$$, '2');
+  perform gn_test.eq('07 8일 된 익명 계정은 유지', $$select count(*)::text from auth.users where id in (select uid from gn_test.ids where who like 'anon%')$$, '2');
+  -- 90일 미접속 익명 계정 삭제(D-104): anon1 은 100일 전부터 기록 없음 -> 삭제, anon2 는 계정은 오래됐지만 세션이 어제 갱신 -> 유지, adm1 은 어드민 -> 유지
+  update auth.users set created_at = now() - interval '100 days', last_sign_in_at = now() - interval '100 days', is_anonymous = true
+   where id in (select uid from gn_test.ids where who in ('anon1', 'anon2', 'adm1'));
+  insert into auth.sessions (id, user_id, created_at, updated_at, refreshed_at)
+    select gen_random_uuid(), gn_test.uid('anon2'), now() - interval '100 days', now() - interval '100 days', (now() - interval '1 day') at time zone 'UTC';
+  perform gn_test.as_user('adm1', false);
+  perform gn_test.eq('07 정리 결과에 익명 삭제 수', $$select (public.daily_cleanup() ->> 'anon')::text$$, '1');
+  perform gn_test.back();
+  perform gn_test.eq('07 90일 지난 익명 계정 삭제', $$select count(*)::text from auth.users where id = gn_test.uid('anon1')$$, '0');
+  perform gn_test.eq('07 세션이 최근인 익명 계정 유지', $$select count(*)::text from auth.users where id = gn_test.uid('anon2')$$, '1');
+  perform gn_test.eq('07 어드민 계정 유지', $$select count(*)::text from auth.users where id = gn_test.uid('adm1')$$, '1');
+  update auth.users set is_anonymous = false where id = gn_test.uid('adm1');
+
   perform gn_test.as_user('mem1', false);
   perform gn_test.allowed('07 회원 탈퇴 허용', 'select public.member_leave()');
   perform gn_test.back();

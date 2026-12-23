@@ -14,6 +14,8 @@ export const SIDO_POINTS = {
 };
 const CODES = Object.keys(SIDO_POINTS);
 const VARS = 'weather_code,precipitation,snowfall,cloud_cover,temperature_2m';
+export const FAIL_TTL_MS = 60000; // 상류 실패 표시 유지 시간(M26-11). 이 동안은 상류를 다시 부르지 않는다
+let failUntil = 0; // 모듈 메모리 실패 만료 시각(cache 가 없거나 깨졌을 때 보조)
 let lastGood = null; // 이 인스턴스 메모리의 직전 값 (Cache API 가 비었을 때 보조)
 
 const json = (status, body, extra = {}) => new Response(JSON.stringify(body), {
@@ -59,28 +61,34 @@ export async function onRequest({ request, now = Date.now(), fetchImpl = fetch, 
   const at = Math.floor(now / SLOT_MS) * SLOT_MS;
   const key = new Request(`${url.origin}${url.pathname}?level=sido&slot=${at / SLOT_MS}`);
   const lastKey = new Request(`${url.origin}${url.pathname}?level=sido&last=1`);
+  const failKey = new Request(`${url.origin}${url.pathname}?level=sido&fail=1`);
   const read = async (k) => { try { const r = cache && (await cache.match(k)); return r ? await r.json() : null; } catch (e) { return null; } };
   const write = async (k, b, ttl) => { try { if (cache) await cache.put(k, new Response(JSON.stringify(b), { headers: { 'Content-Type': 'application/json', 'Cache-Control': `public, max-age=${ttl}` } })); } catch (e) {} };
 
   const hit = await read(key);
   if (hit && hit.v === 1) return json(200, hit);
+  const failed = cache ? await read(failKey) : null;
+  const inFail = failUntil > now || !!(failed && Number(failed.until) > now);
   let bundle = null;
-  const ac = new AbortController(), timer = setTimeout(() => ac.abort(), timeoutMs);
-  try {
-    const res = await fetchImpl(upstreamUrl(), { headers: { Accept: 'application/json' }, signal: ac.signal });
-    if (res.ok) {
-      bundle = buildBundle(await res.json(), at);
-      // D-135: KMA 가 200 인데 16곳 값이 모두 비었을 때만 best_match 로 한 번 더(요청당 최대 1회 추가). 429·500·시간 초과·일부 빔은 추가 호출 없음
-      if (!bundle) { const r2 = await fetchImpl(upstreamUrl('best_match'), { headers: { Accept: 'application/json' }, signal: ac.signal }); if (r2.ok) bundle = buildBundle(await r2.json(), at, 'best'); }
-    }
-  } catch (e) { bundle = null; } finally { clearTimeout(timer); }
+  if (!inFail) {
+    const ac = new AbortController(), timer = setTimeout(() => ac.abort(), timeoutMs);
+    try {
+      const res = await fetchImpl(upstreamUrl(), { headers: { Accept: 'application/json' }, signal: ac.signal });
+      if (res.ok) {
+        bundle = buildBundle(await res.json(), at);
+        // D-135: KMA 가 200 인데 16곳 값이 모두 비었을 때만 best_match 로 한 번 더(요청당 최대 1회 추가). 429·500·시간 초과·일부 빔은 추가 호출 없음
+        if (!bundle) { const r2 = await fetchImpl(upstreamUrl('best_match'), { headers: { Accept: 'application/json' }, signal: ac.signal }); if (r2.ok) bundle = buildBundle(await r2.json(), at, 'best'); }
+      }
+    } catch (e) { bundle = null; } finally { clearTimeout(timer); }
+  }
   if (bundle) {
     lastGood = bundle;
     await write(key, bundle, SLOT_MS / 1000); await write(lastKey, bundle, 86400);
     return json(200, bundle);
   }
+  if (!inFail) { failUntil = now + FAIL_TTL_MS; await write(failKey, { until: failUntil }, FAIL_TTL_MS / 1000); }
   const prev = (await read(lastKey)) || lastGood;
   if (prev && prev.v === 1) return json(200, { ...prev, stale: true });
   return json(503, { v: 1, err: 'upstream' });
 }
-export const _resetForTest = () => { lastGood = null; };
+export const _resetForTest = () => { lastGood = null; failUntil = 0; };

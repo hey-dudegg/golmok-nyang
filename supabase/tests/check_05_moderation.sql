@@ -150,6 +150,28 @@ begin
   delete from public.names2 where name = '신고냥';
   perform public.daily_cleanup();
   perform gn_test.eq('05 정리 뒤 대상 없는 신고 0건', $$select count(*)::text from public.reports r where r.kind = 'name' and not exists (select 1 from public.names2 n where n.id = r.target)$$, '0');
+  -- 투표로 내려간 이름(싫어요 > 좋아요): 시각 기록, 어드민 목록에 보이고 복구되며 싫어요 표가 지워진다
+  -- 제안자 좋아요 1표(D-31)가 있으므로 싫어요 2표(anon2·rp1)로 내린다
+  perform gn_test.allowed('05 투표 시험용 이름', format($$insert into public.names2 (region, name, uid) values ('27', '투표냥', %L)$$, gn_test.uid('anon1')));
+  perform gn_test.as_user('anon2', true);
+  perform gn_test.allowed('05 싫어요 1표(제안자 좋아요 1표와 같아 유지)', $$select public.name_vote(id, 'down') from public.names2 where name = '투표냥'$$);
+  perform gn_test.back();
+  perform gn_test.eq('05 싫어요 = 좋아요면 유지', $$select status from public.names2 where name = '투표냥'$$, 'ok');
+  perform gn_test.as_user('rp1', true);
+  perform gn_test.allowed('05 싫어요 2표로 내려감', $$select public.name_vote(id, 'down') from public.names2 where name = '투표냥'$$);
+  perform gn_test.back();
+  perform gn_test.eq('05 투표로 내려간 이름 상태·시각', $$select status || '/' || (hidden_at is not null)::text from public.names2 where name = '투표냥'$$, 'removed/true');
+  perform gn_test.as_user('adm1', false);
+  perform gn_test.eq('05 투표로 내려간 이름이 mod_list 에 보임', $$select count(*)::text from jsonb_array_elements(public.mod_list()) x where x ->> 'kind' = 'name' and x ->> 'text' = '투표냥'$$, '1');
+  perform gn_test.allowed('05 투표로 내려간 이름 mod_restore', $$select public.mod_restore('name', id) from public.names2 where name = '투표냥'$$);
+  perform gn_test.back();
+  perform gn_test.eq('05 복구 뒤 상태·표', $$select status || '/' || up || '/' || down || '/' || (hidden_at is null)::text from public.names2 where name = '투표냥'$$, 'ok/1/0/true');
+  perform gn_test.eq('05 복구 뒤 싫어요 표 0건·제안자 좋아요 유지', $$select count(*) filter (where v.vote = 'down')::text || '/' || count(*) filter (where v.vote = 'up')::text from public.name_votes v join public.names2 n on n.id = v.name_id where n.name = '투표냥'$$, '0/1');
+  -- 정리: 30일 기준은 hidden_at(없으면 created_at)
+  update public.names2 set status = 'removed', hidden_at = now() - interval '5 days', created_at = now() - interval '60 days' where name = '투표냥';
+  perform public.daily_cleanup();
+  perform gn_test.eq('05 최근에 내려간 이름은 정리에서 유지', $$select count(*)::text from public.names2 where name = '투표냥'$$, '1');
+  delete from public.names2 where name = '투표냥';
   -- 신고 한도 값은 app_config.report_hide 로 조정(코드 변경 없음)
   -- D-106 시간당 신고·투표 한도(per1h=0 이면 바로 거부)와 복원
   perform gn_test.as_user('anon1', true);

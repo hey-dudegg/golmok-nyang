@@ -203,6 +203,7 @@ grant execute on function public.report(text, uuid) to authenticated;
 
 -- 3-5 어드민 확인·복구 (is_admin() 검사, 아니면 need_admin)
 -- mod_list(): 숨김 상태의 글·댓글·이름과 신고 수·숨긴 시각(최근 순 50개). 항목 {kind,target,text,reports,hidden_at}
+-- 이 함수는 05_moderation.sql 과 10_box.sql 에 함께 있으니 같이 고친다(나중에 실행한 10 이 덮어씀).
 create or replace function public.mod_list() returns jsonb
 language plpgsql stable security definer set search_path = '' as $$
 begin
@@ -211,7 +212,7 @@ begin
     select * from (
       select 'name'::text as kind, n.id as target, n.name as text, n.hidden_at,
              (select count(*) from public.reports r where r.kind = 'name' and r.target = n.id and not r.cleared) as reports
-        from public.names2 n where n.status = 'hidden'
+        from public.names2 n where n.status = 'hidden' or (n.status = 'removed' and n.hidden_at is not null)
       union all
       select 'post', p.id, left(p.body, 60), p.hidden_at,
              (select count(*) from public.reports r where r.kind = 'post' and r.target = p.id and not r.cleared)
@@ -226,11 +227,19 @@ revoke all on function public.mod_list() from public, anon;
 grant execute on function public.mod_list() to authenticated;
 
 -- mod_restore: 다시 보이게 하고 그 대상의 신고를 지운 것(cleared)으로 표시. 이름은 같은 지역에 같은 이름이 이미 있으면 고유 인덱스 위반(화면 dup).
+-- 이 함수는 05_moderation.sql 과 10_box.sql 에 함께 있으니 같이 고친다(나중에 실행한 10 이 덮어씀).
 create or replace function public.mod_restore(p_kind text, p_target uuid) returns void
 language plpgsql security definer set search_path = '' as $$
 begin
   if not public.is_admin() then raise exception 'need_admin' using errcode = 'P0001'; end if;
-  if p_kind = 'name' then update public.names2 set status = 'ok', hidden_at = null where id = p_target and status = 'hidden';
+  if p_kind = 'name' then
+    -- 투표로 내려간 이름(removed + hidden_at)은 싫어요 표를 지우고 다시 세어 바로 다시 내려가지 않게 한다. 신고로 숨긴 이름(hidden)은 그대로.
+    if exists (select 1 from public.names2 where id = p_target and status = 'removed' and hidden_at is not null) then
+      delete from public.name_votes where name_id = p_target and vote = 'down';
+      update public.names2 set status = 'ok', hidden_at = null,
+             up = (select count(*) from public.name_votes where name_id = p_target and vote = 'up'), down = 0
+       where id = p_target and status = 'removed' and hidden_at is not null;
+    else update public.names2 set status = 'ok', hidden_at = null where id = p_target and status = 'hidden'; end if;
   elsif p_kind = 'post' then update public.posts set status = 'ok', hidden_at = null where id = p_target and status = 'hidden';
   elsif p_kind = 'comment' then update public.post_comments set status = 'ok', hidden_at = null where id = p_target and status = 'hidden';
   else raise exception 'not_found' using errcode = 'P0001'; end if;
@@ -246,7 +255,7 @@ language plpgsql security definer set search_path = '' as $$
 declare v_img text;
 begin
   if not public.is_admin() then raise exception 'need_admin' using errcode = 'P0001'; end if;
-  if p_kind = 'name' then update public.names2 set status = 'removed' where id = p_target and status <> 'removed';
+  if p_kind = 'name' then update public.names2 set status = 'removed', hidden_at = null where id = p_target and status <> 'removed';
   elsif p_kind = 'post' then update public.posts set status = 'removed' where id = p_target and status <> 'removed' returning img into v_img;
   elsif p_kind = 'comment' then update public.post_comments set status = 'removed' where id = p_target and status <> 'removed';
   else raise exception 'not_found' using errcode = 'P0001'; end if;
