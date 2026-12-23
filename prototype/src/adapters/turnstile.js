@@ -3,13 +3,15 @@
 // 토큰은 로그·저장소에 남기지 않는다. 실패·시간 초과는 던진다(호출한 쪽이 연결 실패 경로로 처리).
 const SRC = 'https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit';
 
-function loadScript(win, doc) {
+function loadScript(win, doc, loadMs) {
   if (win.turnstile) return Promise.resolve(win.turnstile);
   return new Promise((resolve, reject) => {
+    // loadMs(의견 보내기 경로만 준다): 응답 없이 멈춘 스크립트 요청을 포기한다. 로그인 경로는 주지 않아 그대로다.
+    const lt = loadMs ? setTimeout(() => reject(Object.assign(new Error('turnstile 스크립트 시간 초과'), { loadFailed: true })), loadMs) : null;
     const s = doc.createElement('script');
     s.src = SRC; s.async = true;
-    s.onload = () => (win.turnstile ? resolve(win.turnstile) : reject(new Error('turnstile 없음')));
-    s.onerror = () => reject(new Error('turnstile 스크립트 실패'));
+    s.onload = () => (clearTimeout(lt), win.turnstile ? resolve(win.turnstile) : reject(Object.assign(new Error('turnstile 없음'), { loadFailed: true })));
+    s.onerror = () => (clearTimeout(lt), reject(Object.assign(new Error('turnstile 스크립트 실패'), { loadFailed: true })));
     doc.head.appendChild(s);
   });
 }
@@ -37,20 +39,23 @@ export const captchaPace = {
   },
 };
 
-// opts 는 시험용: { win, doc, timeoutMs, interactMs }. 키가 비면 undefined(= 캡차 없이 로그인).
+// 로그인과 의견 보내기의 확인이 겹쳐도 한쪽이 끝났다고 보호가 꺼지지 않게, 도는 수를 세어 처음 시작·마지막 종료에만 captchaPace 를 켜고 끈다.
+let captchaRuns = 0;
+// opts: { loadMs(스크립트 로드 제한), action(서버가 확인하는 용도 이름), win, doc, timeoutMs, interactMs }(뒤의 셋은 시험용). 키가 비면 undefined(= 캡차 없이 로그인).
 export async function getCaptchaToken(siteKey, opts = {}) {
   if (!siteKey) return undefined;
   const win = opts.win || (typeof window !== 'undefined' ? window : null);
   const doc = opts.doc || (typeof document !== 'undefined' ? document : null);
   if (!win || !doc) throw new Error('turnstile 환경 없음');
-  const ts = await loadScript(win, doc);
+  const ts = await loadScript(win, doc, opts.loadMs);
   const box = doc.createElement('div');
   box.style.cssText = 'position:fixed;bottom:8px;left:8px;z-index:9999';
   doc.body.appendChild(box);
   let id = null;
   const t0 = Date.now(), took = () => ` ${((Date.now() - t0) / 1000).toFixed(1)}초${captchaPace.slow ? ', 화면 느림' : ''}`; // 걸린 시간·느린 화면 여부만 남긴다
-  captchaPace.begin();
-  const done = () => { captchaPace.end(); try { if (id !== null) ts.remove(id); } catch (e) {} try { box.remove(); } catch (e) {} };
+  if (captchaRuns++ === 0) captchaPace.begin();
+  let ended = false;
+  const done = () => { if (!ended) { ended = true; if (--captchaRuns === 0) captchaPace.end(); } try { if (id !== null) ts.remove(id); } catch (e) {} try { box.remove(); } catch (e) {} };
   try {
     return await new Promise((resolve, reject) => {
       let timer = null, stage = '';
@@ -59,7 +64,7 @@ export async function getCaptchaToken(siteKey, opts = {}) {
       const enter = (name, ms) => { stage = name; clearTimeout(timer); timer = setTimeout(() => fin(reject, new Error(`turnstile 시간 초과 (${stage})${took()}`)), ms); };
       enter('자동 확인', opts.timeoutMs || AUTO_MS);
       id = ts.render(box, {
-        sitekey: siteKey, appearance: 'interaction-only', // 사람 확인이 필요할 때만 보인다
+        sitekey: siteKey, ...(opts.action ? { action: opts.action } : {}), appearance: 'interaction-only', // 사람 확인이 필요할 때만 보인다
         callback: (t) => (t ? (console.info(`[turnstile] 통과 (${stage})${took()}`), fin(resolve, t)) : fin(reject, new Error('turnstile 토큰 없음'))),
         'before-interactive-callback': () => enter('사람 확인 대기', opts.interactMs || INTERACT_MS),
         'after-interactive-callback': () => enter('사람 확인 뒤 처리', opts.timeoutMs || AUTO_MS),

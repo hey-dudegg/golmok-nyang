@@ -3,7 +3,11 @@
 // 응답은 {ok:true} 또는 {ok:false, code} 뿐이다(내부 오류 내용·키 노출 금지). 검증 규칙은 화면과 같은 core/feedback_rules.js 를 쓴다.
 import { validateFeedback, mailPreview } from '../../prototype/src/core/feedback_rules.js';
 
-export const MAX_BODY_BYTES = 4096;
+export const MAX_TOKEN_CHARS = 2048; // Turnstile 토큰 최대 길이(공식 한도)
+export const MAX_BODY_BYTES = 4096 + MAX_TOKEN_CHARS + 256; // 의견 글 한도(4096)는 core 규칙이 그대로 지키고, 여기는 토큰·JSON 틀 몫을 더한 입구 한도
+const VERIFY_URL = 'https://challenges.cloudflare.com/turnstile/v0/siteverify';
+const VERIFY_MS = 5000;
+export const CAPTCHA_ACTION = 'feedback';
 export const RATE = { windowMs: 60000, max: 3, keep: 2000 }; // 같은 IP 1분 3건(이 인스턴스 메모리 안에서만 센다: 보조 수단)
 const WEB3FORMS_URL = 'https://api.web3forms.com/submit';
 const hits = new Map(); // ip -> [시각 ms]
@@ -22,6 +26,25 @@ function limited(ip, now) {
   return false;
 }
 
+// Turnstile 확인(M26-17). 비밀 키(env.TURNSTILE_SECRET_KEY)가 없으면 확인하지 않는다(배포 순서 안전).
+// 접속 IP 는 보내지 않고, 토큰은 로그·메일에 쓰지 않는다. 반환 null=통과, Response=거절·장애(통과시키지 않음).
+async function verifyCaptcha(token, secret, host, fetchImpl) {
+  if (typeof token !== 'string' || !token || token.length > MAX_TOKEN_CHARS) return fail(403, 'captcha');
+  const ctl = typeof AbortController === 'function' ? new AbortController() : null;
+  const timer = ctl ? setTimeout(() => ctl.abort(), VERIFY_MS) : null;
+  try {
+    const r = await fetchImpl(VERIFY_URL, {
+      method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+      body: new URLSearchParams({ secret, response: token }).toString(), ...(ctl ? { signal: ctl.signal } : {}),
+    });
+    if (!r.ok) return fail(502, 'captcha_unavailable');
+    const j = await r.json().catch(() => null);
+    if (!j || typeof j !== 'object') return fail(502, 'captcha_unavailable');
+    if (j.success !== true || j.hostname !== host || j.action !== CAPTCHA_ACTION) return fail(403, 'captcha');
+    return null;
+  } catch (e) { return fail(502, 'captcha_unavailable'); } finally { if (timer) clearTimeout(timer); }
+}
+
 export async function onRequest({ request, env, now = Date.now(), fetchImpl = fetch }) {
   if (request.method !== 'POST') return fail(405, 'method', { Allow: 'POST' });
   // 같은 출처만: Origin 이 있으면 요청 주소의 출처와 같아야 한다(CORS 허용 헤더는 주지 않는다)
@@ -36,8 +59,8 @@ export async function onRequest({ request, env, now = Date.now(), fetchImpl = fe
   let data = null;
   try { data = JSON.parse(text); } catch (e) { return fail(400, 'body'); }
   if (!data || typeof data !== 'object' || Array.isArray(data)) return fail(400, 'body');
-  // 필드 화이트리스트: title·from·body·honey 만, 모두 문자열
-  const allowed = ['title', 'from', 'body', 'honey'];
+  // 필드 화이트리스트: title·from·body·honey·token 만, 모두 문자열
+  const allowed = ['title', 'from', 'body', 'honey', 'token'];
   if (Object.keys(data).some((k) => !allowed.includes(k))) return fail(400, 'field');
   for (const k of allowed) if (data[k] != null && typeof data[k] !== 'string') return fail(400, 'field');
   const v = validateFeedback(data); // now 를 안 넘기므로 '너무 빠름' 검사는 화면(클라이언트) 몫
@@ -45,6 +68,10 @@ export async function onRequest({ request, env, now = Date.now(), fetchImpl = fe
   if (!v.ok) return fail(400, 'invalid');
   if (!env || !env.WEB3FORMS_ACCESS_KEY) return fail(503, 'config');
   if (limited(request.headers.get('CF-Connecting-IP'), now)) return fail(429, 'rate', { 'Retry-After': '60' });
+  if (env.TURNSTILE_SECRET_KEY) {
+    const bad = await verifyCaptcha(data.token, env.TURNSTILE_SECRET_KEY, new URL(request.url).hostname, fetchImpl);
+    if (bad) return bad;
+  }
   const m = mailPreview(v.clean);
   try {
     const r = await fetchImpl(WEB3FORMS_URL, {

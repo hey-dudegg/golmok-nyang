@@ -198,3 +198,56 @@ test('오탐 판단(문서화): 진짜 주소와 구분 못 하는 것은 거부
 test('변조 값: validateFeedback 의 recentKeys 가 배열이 아니어도 죽지 않는다', () => {
   for (const k of ['문자열', 5, {}, null, { includes: 1 }]) assert.equal(V({}, { recentKeys: k }).ok, true);
 });
+
+// ---- M26-17 화면 쪽 어댑터: 토큰 받기·전송·실패 코드 (가짜 fetch·가짜 토큰) ----
+const { Feedback } = await import('../../prototype/src/adapters/feedback.js');
+const { captchaPace } = await import('../../prototype/src/adapters/turnstile.js');
+const cleanV = { title: '제목이에요', from: '', body: '내용이에요' };
+const fakeFetch = (resp = { ok: true }, status = 200) => { const calls = []; const f = async (u, o) => { calls.push({ u, body: JSON.parse(o.body) }); return new Response(JSON.stringify(resp), { status }); }; f.calls = calls; return f; };
+
+test('의견 전송: 사이트 키가 있으면 새 토큰을 action=feedback 으로 받아 token 으로 보낸다', async () => {
+  const f = fakeFetch(); let got = null;
+  await Feedback.sendWeb3Forms(cleanV, { siteKey: 'SK', fetchImpl: f, getToken: async (k, o) => { got = { k, o }; return 'T1'; } });
+  assert.deepEqual(got, { k: 'SK', o: { action: 'feedback', loadMs: 10000 } }); assert.equal(f.calls[0].body.token, 'T1');
+});
+test('의견 전송: 사이트 키 없음·스크립트 로드 실패는 token 없이 보낸다', async () => {
+  const f = fakeFetch(); await Feedback.sendWeb3Forms(cleanV, { siteKey: '', fetchImpl: f, getToken: async () => assert.fail('부르면 안 됨') });
+  assert.ok(!('token' in f.calls[0].body));
+  const f2 = fakeFetch(); await Feedback.sendWeb3Forms(cleanV, { siteKey: 'SK', fetchImpl: f2, getToken: async () => { throw Object.assign(new Error('x'), { loadFailed: true }); } });
+  assert.ok(!('token' in f2.calls[0].body));
+});
+test('의견 전송: 캡차가 어떤 이유로 실패해도(시간 초과·오류·미지원) token 없이 보내고 막지 않는다', async () => {
+  for (const msg of ['turnstile 시간 초과', 'turnstile 오류 110200', 'turnstile 지원하지 않는 브라우저']) {
+    const f = fakeFetch(); const r = await Feedback.sendWeb3Forms(cleanV, { siteKey: 'SK', fetchImpl: f, getToken: async () => { throw new Error(msg); } });
+    assert.equal(r.ok, true); assert.equal(f.calls.length, 1); assert.ok(!('token' in f.calls[0].body));
+  }
+});
+test('의견 전송: 스크립트 요청이 멈추면 loadMs 뒤 포기하고 token 없이 보낸다, 로그인 경로(loadMs 없음)는 기다린다', async () => {
+  const { getCaptchaToken } = await import('../../prototype/src/adapters/turnstile.js');
+  const hang = () => ({ createElement: () => ({ style: {} }), body: { appendChild() {} }, head: { appendChild() {} } }); // onload·onerror 가 안 옴
+  await assert.rejects(getCaptchaToken('SK', { win: {}, doc: hang(), loadMs: 30 }), (e) => e.loadFailed === true);
+  const f = fakeFetch(); // 어댑터 경로: 기본 10초지만 시험은 getToken 대신 짧은 제한으로 같은 함수를 부른다
+  const t0 = Date.now();
+  await Feedback.sendWeb3Forms(cleanV, { siteKey: 'SK', fetchImpl: f, getToken: (k, o) => getCaptchaToken(k, { win: {}, doc: hang(), loadMs: 30 }) });
+  assert.ok(Date.now() - t0 < 2000); assert.ok(!('token' in f.calls[0].body));
+  let settled = false; getCaptchaToken('SK', { win: {}, doc: hang() }).then(() => (settled = true), () => (settled = true));
+  await new Promise((r) => setTimeout(r, 80)); assert.equal(settled, false);
+});
+test('의견 전송: 서버 403 captcha·502 captcha_unavailable 은 code=captcha, 그 밖은 일반 실패', async () => {
+  const opt = (f) => ({ siteKey: 'SK', fetchImpl: f, getToken: async () => 'T' });
+  await assert.rejects(Feedback.sendWeb3Forms(cleanV, opt(fakeFetch({ ok: false, code: 'captcha' }, 403))), (e) => e.code === 'captcha');
+  await assert.rejects(Feedback.sendWeb3Forms(cleanV, opt(fakeFetch({ ok: false, code: 'captcha_unavailable' }, 502))), (e) => e.code === 'captcha');
+  await assert.rejects(Feedback.sendWeb3Forms(cleanV, opt(fakeFetch({ ok: false, code: 'upstream' }, 502))), (e) => e.code === undefined);
+});
+test('캡차 동시 진행: 로그인·의견 확인이 겹쳐도 각자 위젯을 따로 그리고, 한쪽이 끝나도 다른 쪽이 남으면 보호가 유지된다', async () => {
+  const { getCaptchaToken } = await import('../../prototype/src/adapters/turnstile.js');
+  const cbs = {}, removed = [], mkBox = () => ({ style: {}, remove() {} });
+  const doc = { createElement: mkBox, body: { appendChild() {} }, head: { appendChild() {} } };
+  let n = 0; const win = { turnstile: { render: (box, o) => { const id = ++n; cbs[o.action || 'login'] = o.callback; return id; }, remove: (id) => removed.push(id) } };
+  const a = getCaptchaToken('SK', { win, doc }), b = getCaptchaToken('SK', { win, doc, action: 'feedback' });
+  await new Promise((r) => setTimeout(r, 5));
+  assert.equal(captchaPace.busy, true); assert.equal(n, 2);
+  cbs.feedback('TOKF'); assert.equal(await b, 'TOKF'); assert.equal(captchaPace.busy, true); // 로그인이 아직 남음
+  cbs.login('TOKL'); assert.equal(await a, 'TOKL'); assert.equal(captchaPace.busy, false);
+  assert.deepEqual(removed.sort(), [1, 2]);
+});

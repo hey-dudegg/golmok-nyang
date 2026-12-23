@@ -1,9 +1,11 @@
 // 의견 보내기 어댑터 (R-16, D-24·D-25): Caps.feedback.send({title, from, body}) 한 함수 뒤에 전송 방법을 숨긴다 (D-10 방식)
 // 지금은 모의(D-21): 메일을 보내지 않고 브라우저 저장에 쌓는다. Web3Forms 호출 자리는 배포 주소에서만 중계로 열린다(D-54·62).
 // 받는 이메일은 어디에도 쓰지 않는다(서비스 대시보드에만). 쿨다운 기록·받은 의견 상자도 이 모듈이 맡는다.
-import { FEEDBACK_CONFIG } from '../config.js';
+import { FEEDBACK_CONFIG, SUPABASE_CONFIG } from '../config.js';
 import { checkCooldown, feedbackKey, FB_COOL, pruneBox, pruneSent, mailPreview } from '../core/feedback_rules.js';
 import { store } from './store.js';
+import { getCaptchaToken } from './turnstile.js';
+import { pickSupabaseConfig } from './supabase.js';
 
 const SLOW_MS = 3000;
 // 저장값이 변조돼도(숫자·객체·문자열·null) 전송 경로가 죽지 않게: 배열이 아니면 빈 배열, 원소 타입 검증
@@ -55,13 +57,23 @@ export const Feedback = {
     return { ok: true, id };
   },
   // 같은 출처 중계(Pages Function)로 보낸다. 키는 서버에만 있다. 상태 코드가 2xx 가 아니면 실패
-  async sendWeb3Forms(clean) {
-    const r = await fetch(FEEDBACK_CONFIG.endpoint, {
+  // Turnstile 토큰은 보내기를 누른 뒤 새로 받는다(1회용이라 로그인 토큰을 돌려쓰지 않는다). 사이트 키가 없거나 스크립트를 못 불러오면 토큰 없이 보내고 서버 판단에 맡긴다.
+  // 캡차가 어떤 이유로든 실패(스크립트 멈춤·시간 초과·오류·미지원)하면 token 없이 보내고 막을지는 서버만 정한다(서버 비밀 키가 없으면 기존 동작).
+  // 서버가 403 captcha 를 주면 화면이 글을 남긴 채 다시 시도하게 한다. opts 는 시험용: { getToken, siteKey, fetchImpl, loadMs }
+  async captchaToken(opts = {}) {
+    const siteKey = 'siteKey' in opts ? opts.siteKey : (pickSupabaseConfig(SUPABASE_CONFIG, typeof location !== 'undefined' ? location.hostname : '') || {}).turnstileSiteKey;
+    if (!siteKey) return undefined;
+    try { return await (opts.getToken || getCaptchaToken)(siteKey, { action: 'feedback', loadMs: opts.loadMs || 10000 }); }
+    catch (e) { return undefined; }
+  },
+  async sendWeb3Forms(clean, opts = {}) {
+    const token = await this.captchaToken(opts);
+    const r = await (opts.fetchImpl || fetch)(FEEDBACK_CONFIG.endpoint, {
       method: 'POST', headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
-      body: JSON.stringify({ title: clean.title, from: clean.from, body: clean.body, honey: '' }),
+      body: JSON.stringify({ title: clean.title, from: clean.from, body: clean.body, honey: '', ...(token ? { token } : {}) }),
     });
     const j = await r.json().catch(() => ({}));
-    if (!r.ok || j.ok !== true) throw new Error('전송 실패');
+    if (!r.ok || j.ok !== true) throw Object.assign(new Error('전송 실패'), { code: j.code === 'captcha' || j.code === 'captcha_unavailable' ? 'captcha' : undefined });
     return { ok: true, id: null };
   },
 };
