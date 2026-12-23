@@ -31,6 +31,6 @@ test('접속 중에는 이름 제안·투표·신고를 이 기기에 저장하�
 test('접속에 실패하면 접속 중이 풀리고 예전처럼 이 기기에 저장한다', async () => {
   reset(); const s = start(); s.settle.no(new Error('turnstile')); await s.done;
   assert.equal(capsConnecting(), false); assert.ok(Caps.notice);
-  Names.watch('11', true); await Names.propose('새냥이');
+  Names.watch('11', true); Names.confirmAge(); await Names.propose('새냥이');
   assert.equal([...mem.keys()].some((k) => k.includes('names2')), true);
 });

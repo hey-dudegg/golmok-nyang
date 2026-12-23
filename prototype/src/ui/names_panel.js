@@ -27,10 +27,18 @@ export function namesPanel(app, a) {
   input.addEventListener('input', () => { app.nameDraft = input.value; });
   const err = h('div', { class: 'err', id: 'nameErr', role: 'alert' });
   const btn = h('button', { class: 'btn primary', type: 'submit', text: '제안하기' });
+  // 만 14세 이상 확인(D-139): 익명이 처음 지을 때 1회, 확인하면 이 기기에서 다시 묻지 않는다
+  const age = h('input', { type: 'checkbox', id: 'nameAge14', checked: !!app.nameAge14 });
+  age.addEventListener('change', () => { app.nameAge14 = age.checked; });
+  const ageRow = h('label', { class: 'check', for: 'nameAge14', id: 'nameAgeRow', style: 'margin-top:8px', hidden: Names.ageOk() }, age, h('span', { text: '만 14세 이상이에요' }));
   const form = h('form', { class: 'say', onsubmit: (e) => {
     e.preventDefault();
     const v = input.value;
     const c = Names.check(v); if (c.err) { err.textContent = c.err; return; }
+    if (!Names.ageOk()) {
+      if (!age.checked) { err.textContent = '이름을 지으려면 "만 14세 이상이에요"에 먼저 체크해 주세요.'; age.focus(); return; }
+      Names.confirmAge(); ageRow.hidden = true;
+    }
     requireGate(app, 'name_suggest', '이름을 지어 주려면 이웃 등록이 필요해요', async () => {
       btn.disabled = true; err.textContent = '';
       try {
@@ -42,6 +50,7 @@ export function namesPanel(app, a) {
       btn.disabled = false;
     });
   } }, input, btn);
+  const formBox = h('div', { class: 'namebox' }, form, ageRow);
   const anonNote = h('p', { class: 'note', id: 'namesAnonNote', hidden: true, text: NAMES_NOTICE });
   noticeOn().then((on) => { // 입력칸 아래 안내문은 늘, 팝업은 처음 열 때 한 번
     if (!on) return;
@@ -53,7 +62,7 @@ export function namesPanel(app, a) {
     // D-65: M2(2차) 연결 후 삭제 (공유 저장소가 없을 때만 보이는 안내)
     ...(Caps.db && Caps.shared ? [] : [h('p', { class: 'note', id: 'namesLocalNote', text: '아직은 지은 이름과 랭킹이 이 기기에만 저장돼요. 이웃과 함께 보는 기능은 준비 중이에요.' })]),
     h('ol', { class: 'rank', id: 'rankList', 'aria-label': '이름 랭킹 상위 10' }),
-    form, anonNote, err);
+    formBox, err, anonNote);
 }
 
 function confirmReport(n, onYes) {

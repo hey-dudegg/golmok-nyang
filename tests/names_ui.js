@@ -25,6 +25,11 @@ run('names_ui (익명 이름 짓기·게시판 준비 중)', async () => {
   await wait(400);
   t('다시 열어도 팝업은 다시 안 뜬다, 안내문은 남는다', !(await has('#namesNoticePop')) && await has('#namesAnonNote'));
   // 가입 시트 없이 제안
+  // 만 14세 확인(D-139): 체크 없이 제안하면 안내만 나오고 목록에 안 생긴다
+  await p.evaluate(() => { const i = document.querySelector('#nameDraft'); i.value = '시험냥'; i.dispatchEvent(new Event('input', { bubbles: true })); document.querySelector('.names form').requestSubmit(); });
+  await wait(400);
+  t('만 14세 확인 없이는 제안되지 않고 안내가 나온다', await p.evaluate(() => /14세/.test(document.querySelector('#nameErr').textContent) && !/시험냥/.test(document.querySelector('#rankList').textContent) && document.querySelector('label[for=nameAge14]') !== null));
+  await p.evaluate(() => document.querySelector('#nameAge14').click());
   await p.evaluate(() => { const i = document.querySelector('#nameDraft'); i.value = '시험냥'; i.dispatchEvent(new Event('input', { bubbles: true })); document.querySelector('.names form').requestSubmit(); });
   await wait(600);
   t('익명도 가입 시트 없이 이름을 제안한다', !(await has('#nick')) && await p.evaluate(() => /시험냥/.test(document.querySelector('#rankList').textContent)));

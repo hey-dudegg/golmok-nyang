@@ -18,7 +18,10 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
+      # main의 config.js 는 화면 병합 전까지 옛 주소라서, 새 주소가 든 test 브랜치에서 읽는다 (D-137). 화면 병합 뒤에는 ref 줄을 지워도 된다.
       - uses: actions/checkout@v4
+        with:
+          ref: test
       - name: REST GET (prod, test)
         run: |
           cp prototype/src/config.js "$RUNNER_TEMP/config.mjs"

@@ -44,7 +44,7 @@
   - 상자 놓기(M6)의 `10_box`·`check_box`, 로그(M10)의 `11_log`·`check_log`도 함께 성공했는지 봐 주세요.
   - `check_log`에 "11 log_write 시간당 한도(90) 포함" 줄이 PASS인지 봐 주세요(M26 추가). 실패하면 오류 첫 줄을 팀장에게 알려 주세요(로컬에서 SQL을 실행해 보지 못했습니다).
   - 테스트 주소를 두 브라우저로 열어 한쪽에서 "상자 놓아 주기" → 다른 쪽에 2초 안에 보이는지 확인해 주세요.
-- [ ] 같은 실행을 한 번 더 돌려 두 번째도 성공하는지 봅니다(여러 번 실행해도 안전한지 확인).
+- [x] (2026-12-23 두 번째 적용도 성공) 같은 실행을 한 번 더 돌려 두 번째도 성공하는지 봅니다(여러 번 실행해도 안전한지 확인).
 
 ## 7. 테스트 주소에서 동작 확인
 - [ ] `https://test.golmok-nyang.pages.dev/`를 엽니다. 본인 확인(이메일 코드)을 통과합니다.
@@ -87,11 +87,15 @@
 - [ ] 운영·테스트 모두 Realtime 설정의 **Allow public access가 꺼져 있는지** 다시 봅니다(3번에서 끔).
 - [ ] 운영 Authentication → Rate Limits에서 익명 로그인 한도 숫자를 봅니다. 숫자는 채팅으로 알려 주셔도 됩니다.
 
-## 12. 운영 공개 (위가 모두 끝나고 팀장의 최종 보안 판정 뒤)
-- [ ] 팀장이 `test` → `main` 병합 PR을 만들면, 확인하고 병합합니다.
-- [ ] Actions sql-apply의 **production 승인**(Review deployments → Approve)을 누릅니다.
+## 12. 운영 공개 (D-137: DB 먼저, 화면 나중. 자세한 순서는 docs/design/운영_병합_PR_초안.md)
+### 12-1. DB PR (10번 운영 캡차, 11-1번이 끝난 뒤)
+- [ ] 팀장이 올린 `db-first` 브랜치로 GitHub에서 PR(`db-first` → `main`)을 만들고 병합합니다.
+- [ ] Actions sql-apply의 **production 승인**(Review deployments → Approve)을 누르고, Summary에 "적용" 줄이 12개인지 봅니다.
+- [ ] Actions → sql-apply → Run workflow: 대상 `production`, **run_check 체크**로 1회 실행하고 승인합니다. 성공해야 합니다.
+- [ ] Actions → **keepalive** → Run workflow로 실행해, 두 줄 모두 HTTP 200인지 봅니다.
+### 12-2. 화면 PR (12-1과 7번 확인이 끝난 뒤)
+- [ ] `test` → `main` PR을 병합합니다.
 - [ ] `https://golmok-nyang.pages.dev/`에서 7번처럼 확인하고, 8번 어드민 등록을 운영에도 합니다.
-- [ ] Actions → **keepalive** → Run workflow로 수동 실행해, 두 줄 모두 HTTP 200인지 봅니다.
 
 ## 13. 정리 (운영이 잘 동작한 뒤)
 - [x] (불필요) 도쿄 프로젝트는 2026-11-28에 이미 삭제함.

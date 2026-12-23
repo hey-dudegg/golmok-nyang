@@ -4,6 +4,7 @@ import { checkText, FILTER_MSG } from '../core/text_filter.js';
 import { Caps, capsConnecting } from '../adapters/caps.js';
 import { store } from '../adapters/store.js';
 import { Member } from './members.js';
+import { adminPowers, isMemberNow } from './gate.js';
 
 // ───────────────────────── 이름 짓기 · 좋아요/싫어요 랭킹 (D-31) ─────────────────────────
 // 규칙: 세션(Caps.uid, 없으면 이 브라우저 'local')당 지역 고양이마다 이름 5개까지 제안 / 이름마다 좋아요·싫어요 중 하나(토글, 배타)
@@ -56,6 +57,9 @@ export const Names = {
   norm: (s) => String(s || '').replace(/\s/g, '').toLowerCase(),
   // 접속 중에 받으면 이 기기에만 저장되고 접속 뒤 목록에서 사라진다(M26-4). 받지 않고 알린다
   needReady() { if (capsConnecting()) { const e = new Error('connecting'); e.code = 'connecting'; throw e; } },
+  // 만 14세 이상 확인(D-139): 익명이 이름을 처음 지을 때 1회. 확인 여부만 이 기기에 저장(나이·생년월일은 받지 않음). 회원·어드민은 가입 때 확인했다
+  ageOk() { return adminPowers() || isMemberNow() || store.get('age14', false) === true; },
+  confirmAge() { store.set('age14', true); },
   async patch(item, fields) { // 바뀐 필드를 저장하고, 규칙에 걸리면 삭제 표시까지 한 번에
     this.needReady();
     const n = this.list.find((x) => x.id === item.id) || item;
@@ -70,6 +74,7 @@ export const Names = {
   async propose(raw) {
     const c = this.check(raw); if (c.err) throw new Error(c.err);
     this.needReady();
+    if (!this.ageOk()) { const e = new Error('이름을 지으려면 만 14세 이상인지 먼저 확인해 주세요.'); e.code = 'age14'; throw e; }
     const same = this.list.find((n) => this.norm(n.name) === this.norm(c.name));
     const me = this.me();
     if (same) {
