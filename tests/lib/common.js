@@ -118,6 +118,15 @@ function pinMascot(p, x = 0, z = 0.3) {
     a.steps = []; a.step = null; a.move = null; a.arrived = true; a.manual = true; a.pm = null; a.x = x; a.z = z; return a.x; }, [x, z]);
 }
 
+// 선물 상자(gift0)가 놓이거나(want=true) 치워질 때까지 기다린다. 고양이가 상자 자리에 서 있으면 앱이 최대 4초 다시 시도해(props_app giftTry)
+// 느린 환경에서는 더 걸리므로 횟수가 아니라 조건을 기다린다(M26-29).
+// 상자가 있는데 다시 시도 타이머(_giftT)가 없으면 앱이 놓기를 끝낸 것이라 바로 돌아온다. 30초는 멈춤 방지용. 마지막 상태(있음 여부)를 돌려준다.
+async function waitGift(p, want = true) {
+  const has = () => !!window.__props.PROPS.layout.find((q) => q.id === 'gift0' && !q.gone);
+  await p.waitForFunction(`(${has})() === ${!!want} || (${!!want} && !!window.__props.Box.get() && !window.__app._giftT)`, { timeout: 30000 * SLOW, polling: 100 }).catch((e) => { if (!/Timeout|timeout|exceeded/.test(String(e))) throw e; });
+  return p.evaluate(has);
+}
+
 function ensureDir(d) { fs.mkdirSync(d, { recursive: true }); return d; }
 
-module.exports = { puppeteer, SLOW, BASE_URL, TIMEOUT, OUT, BASELINE, wait, url, launch, collectErrors, open, run, ensureDir, chromePath, pinMascot };
+module.exports = { puppeteer, SLOW, BASE_URL, TIMEOUT, OUT, BASELINE, wait, url, launch, collectErrors, open, run, ensureDir, chromePath, pinMascot, waitGift };

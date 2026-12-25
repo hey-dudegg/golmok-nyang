@@ -21,14 +21,18 @@ test('하2: 시간 초과(TimeoutError·AbortError)는 network 로 분류', () =
   assert.equal(toError(new Error('뭔가')).code, 'unknown');
 });
 
-test('하4: 늦게 도착한 옛 읽기 응답은 버린다', async () => {
+test('하4: 늦게 도착한 옛 읽기 응답은 버린다', async (t) => {
+  t.mock.timers.enable({ apis: ['setInterval'] }); // 주기는 가짜 시계로 넘긴다: 부하로 실제 시간이 밀려도 결과가 같다 (M26-29)
+  const settle = () => new Promise((r) => setImmediate(r)); // 시작된 읽기·응답 처리가 끝날 때까지
   let n = 0; const rel = [];
   const client = { auth: { getSession: async () => ({ data: { session: null } }) }, storage: { from: () => ({ getPublicUrl: () => ({ data: {} }) }) },
     rpc: (fn) => new Promise((res) => { const i = ++n; rel[i] = () => res({ data: [{ id: i === 1 ? 'old' : 'new', body: 'b', created_at: '2026-11-01T00:00:00Z', likes: 0, comments: [] }] }); }) };
   const db = createDb(client, { pollMs: 50 }); const got = [];
   const off = db.collection('posts').orderBy('x').limit(60).onSnapshot((s) => got.push(s.docs.map((d) => d.id).join()), () => {});
-  await sleep(70); assert.ok(rel[2], '두 번째 읽기가 시작됨');
-  rel[2](); await sleep(10); rel[1](); await sleep(10); off();
+  t.after(off); // 검사가 실패해도 타이머가 남지 않게
+  await settle(); assert.ok(rel[1], '첫 읽기가 시작됨');
+  t.mock.timers.tick(50); await settle(); assert.ok(rel[2], '두 번째 읽기가 시작됨');
+  rel[2](); await settle(); rel[1](); await settle();
   assert.deepEqual(got, ['new']);
 });
 

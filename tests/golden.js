@@ -5,7 +5,7 @@
 const fs = require('fs');
 const path = require('path');
 const { pathToFileURL } = require('url');
-const { launch, open, run } = require('./lib/common');
+const { launch, open, run, waitGift } = require('./lib/common');
 const ROOT = path.resolve(__dirname, '..');
 const FILE = path.join(__dirname, 'golden', 'world.json');
 const WRITE = process.argv.includes('--write');
@@ -43,7 +43,7 @@ async function scenePart(codes, errs) {
         await p.evaluate((c) => { location.hash = '#' + c; }, c);
         await p.waitForFunction((c) => window.__app && window.__app.dong && window.__app.dong.c === c && window.__app.mascot, { timeout: 30000 }, c);
         await p.evaluate(() => { const X = window.__props, n = X.Box.now(); X.Box.set({ code: window.__app.dong.c, id: 'gold', placed: n - 1000, until: n + 3600000, seed: 7, name: null, mine: false }, 'recv'); });
-        for (let i = 0; i < 24; i++) { if (await p.evaluate(() => !!window.__props.PROPS.layout.find((q) => q.id === 'gift0' && !q.gone))) break; await new Promise((r) => setTimeout(r, 250)); }
+        await waitGift(p);
         rows[c] = await p.evaluate(() => {
           const app = window.__app, X = window.__props, leaf = app.s.env.children.find((o) => o.isInstancedMesh);
           const lay = X.PROPS.layout.map((q) => { const o = {}; for (const k of Object.keys(q).sort()) if (typeof q[k] !== 'object' && typeof q[k] !== 'function') o[k] = q[k]; return o; }).filter((q) => q.id !== 'gift0' || true);

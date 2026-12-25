@@ -1,14 +1,14 @@
 // 선물 상자(M6-5) 브라우저 시험: 등장·배수·giftPeek·giftSniff·만료 T8·두 탭 일정 일치·누수. 단독 실행(node tests/props_gift.js)도 된다.
 // 항목은 [이름, 통과, 설명] 배열로 돌려준다.
-const { pinMascot } = require('./lib/common');
+const { pinMascot, waitGift } = require('./lib/common');
 async function giftTests(p, b, open, errs) {
   const out = []; const ok = (n, c, d) => out.push([n, !!c, d === undefined ? '' : String(d)]);
   const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   const ev = (f, a) => p.evaluate(f, a);
-  // 상자 놓기(가짜): 서버 시각 기준 placed·until. 장면에 나타날 때까지(최대 6초) 기다린다
+  // 상자 놓기(가짜): 서버 시각 기준 placed·until. 장면에 나타날 때까지 기다린다
   const place = async (o = {}) => {
     await ev((o) => { const X = window.__props, n = X.Box.now(); X.Box.set({ code: '11', id: 'g' + (window.__gid = (window.__gid || 0) + 1), placed: n - 1000, until: n + 3600000, seed: 7, name: null, mine: false, ...o }, 'recv'); }, o);
-    for (let i = 0; i < 24; i++) { if (await ev(() => !!window.__props.PROPS.layout.find((q) => q.id === 'gift0' && !q.gone))) break; await sleep(250); }
+    await waitGift(p);
     await sleep(400); // 0.3초 등장
   };
   // 고양이 한 마리를 지상에서 시작(차는 뒤쪽 고정), 다른 고양이는 치워 둔다
@@ -61,12 +61,12 @@ async function giftTests(p, b, open, errs) {
 
   // G7 두 탭 같은 시각 일정 일치 (같은 상자·같은 시각 구간)
   const PL = 1893456000000; // 고정 시각(임의)
-  const sched = (pg) => pg.evaluate(async ([PL]) => { const X = window.__props, app = window.__app; app.propsSet(true, { x: 0, z: -1.1, dir: 1 }); X.Box.offset = PL + 600000 - Date.now();
-    X.Box.set({ code: '11', id: 'gfix', placed: PL, until: PL + 3600000, seed: 11, name: null, mine: false }, 'recv');
-    for (let i = 0; i < 24 && !X.PROPS.layout.find((q) => q.id === 'gift0'); i++) await new Promise((r) => setTimeout(r, 250));
-    X.Clock.cache.clear(); const keys = []; let gifts = 0; const g = X.PROPS.layout.find((q) => q.id === 'gift0');
+  const sched = async (pg) => { await pg.evaluate(([PL]) => { const X = window.__props, app = window.__app; app.propsSet(true, { x: 0, z: -1.1, dir: 1 }); X.Box.offset = PL + 600000 - Date.now();
+    X.Box.set({ code: '11', id: 'gfix', placed: PL, until: PL + 3600000, seed: 11, name: null, mine: false }, 'recv'); }, [PL]);
+    await waitGift(pg);
+    return pg.evaluate(([PL]) => { const X = window.__props, app = window.__app; X.Clock.cache.clear(); const keys = []; let gifts = 0; const g = X.PROPS.layout.find((q) => q.id === 'gift0');
     for (const c of app.cats.slice(0, 8)) for (const e of X.Clock.between(c, PL - 600000, PL + 3000000)) { keys.push(c.id + e.t0 + e.key); if (/gift|crateSit/.test(e.key)) gifts++; }
-    return { sig: keys.join('|'), n: keys.length, gifts, spot: JSON.stringify(g && [g.x, g.z]) }; }, [PL]);
+    return { sig: keys.join('|'), n: keys.length, gifts, spot: JSON.stringify(g && [g.x, g.z]) }; }, [PL]); };
   const p2 = await open(b, '?admin&props=1&still=2&pr=0.3&shells=2&hour=13#11', { width: 390, height: 800, errs, settle: 2000 });
   const s1 = await sched(p), s2 = await sched(p2); await p2.close();
   ok('G7 같은 시각 두 탭: 일정·자리 일치 (일정 ' + s1.n + '칸, 상자 관련 ' + s1.gifts + '칸)', s1.sig === s2.sig && s1.spot === s2.spot && s1.gifts > 0 && s1.n > 0, 'gifts ' + s1.gifts + ' spot ' + s1.spot + '/' + s2.spot);
@@ -84,14 +84,12 @@ async function giftTests(p, b, open, errs) {
   // G10 어드민 오브젝트 구역 버튼 (M7-1): 놓기 -> 상태줄 이름·남은 시간·gift0 생김 -> 치우기 -> '상자 없음'·gift0 사라짐
   const p3 = await open(b, '?admin&props=1&still=2&pr=0.3&shells=2&hour=13#11', { width: 390, height: 800, errs, settle: 2000 });
   const adLine = () => p3.evaluate(() => { const e = document.getElementById('adBoxLine'); return e ? e.textContent : null; });
-  const hasG = () => p3.evaluate(() => !!window.__props.PROPS.layout.find((q) => q.id === 'gift0' && !q.gone));
-  const waitG = async (want) => { for (let i = 0; i < 24; i++) { if ((await hasG()) === want) return want; await sleep(250); } return await hasG(); };
   const btnOk = await p3.evaluate(() => !!document.getElementById('adBoxPlace') && !!document.getElementById('adBoxClear') && !!document.getElementById('adBoxLine'));
   const line0 = await adLine();
   await p3.evaluate(() => document.getElementById('adBoxPlace').click());
-  const gOn = await waitG(true); await sleep(900); const line1 = await adLine();
+  const gOn = await waitGift(p3, true); await sleep(900); const line1 = await adLine();
   await p3.evaluate(() => document.getElementById('adBoxClear').click());
-  const gOff = await waitG(false); await sleep(900); const line2 = await adLine();
+  const gOff = await waitGift(p3, false); await sleep(900); const line2 = await adLine();
   ok('G10 어드민 상자 버튼: 놓기->이름·남은 시간·gift0 / 치우기->상자 없음·gift0 없음', btnOk && /상자 없음/.test(line0 || '') && gOn && /어드민의 상자/.test(line1 || '') && /[0-9]/.test(line1 || '') && gOff === false && /상자 없음/.test(line2 || ''), JSON.stringify({ btnOk, line0, gOn, line1, gOff, line2 }));
   await p3.close();
   await ev(() => window.__app.propsSet(false)); await ev(() => window.__props.Box.set(null, 'expire'));

@@ -20,7 +20,7 @@ const nameRow = (id, name, uid, likes) => ({ id, name, uid, createdAt: AT - 5 * 
 run('hello_ui', async () => {
   ensureDir(OUT);
   const b = await launch(), errs = [];
-  const go = (o) => open(b, '?still=2&pr=0.3&shells=2#11', { width: 360, height: 640, errs, settle: 1500, before: before({ now: AT, ...o }) });
+  const go = (o, size = { width: 360, height: 640 }) => open(b, '?still=2&pr=0.3&shells=2#11', { ...size, errs, settle: 1500, before: before({ now: AT, ...o }) });
   const hello = (p) => p.evaluate(() => { const e = document.querySelector('#hello'); return { kind: e.className, text: e.querySelector('[role=status]').textContent, btns: [...e.querySelectorAll('button')].map((x) => x.textContent || x.getAttribute('aria-label')).join() }; });
   // #hello 가 다른 것과 겹치는 목록. 토스트와 홍보 띠는 띄워 놓고 잰다
   const hits = (p) => p.evaluate(async () => {
@@ -160,6 +160,17 @@ run('hello_ui', async () => {
       if (w === 390) { await p.evaluate(async () => { localStorage.removeItem('golmok:privacy_seen'); (await import('./src/ui/privacy.js')).showPrivacyBanner(window.__app); }); }
     }
     await p.close();
+    // 넓은 화면(M26-29): 이름표가 열려도 상자 버튼·입력은 이름표를 덮지 않고 왼쪽으로 비켜 남는다
+    for (const width of [1100, 721]) {
+      p = await go({}, { width, height: 800 });
+      await p.evaluate(() => { document.querySelector('#boxBtn').click(); document.querySelector('#boxName').value = '콩이'; document.querySelector('#boxName').focus(); window.__app.select(window.__app.mascot, false); });
+      await wait(500);
+      const g2 = await p.evaluate(() => { const bar = document.querySelector('#boxBar'), c = document.querySelector('#card').getBoundingClientRect(), r = bar.getBoundingClientRect(), i = document.querySelector('#boxName'), rr = (q) => [q.left, q.top, q.right, q.bottom].map(Math.round);
+        return { card: rr(c), bar: rr(r), over: r.left < c.right && c.left < r.right && r.top < c.bottom && c.top < r.bottom, vis: getComputedStyle(bar).visibility, value: i.value, focus: document.activeElement === i }; });
+      ok(`넓은 화면 ${width}: 상자 버튼이 이름표를 덮지 않고 화면 안에 남음`, g2.card[2] > g2.card[0] && !g2.over && g2.vis === 'visible' && g2.bar[0] >= 0 && g2.bar[2] > g2.bar[0], g2);
+      ok(`넓은 화면 ${width}: 입력하던 상자 이름·초점 유지`, g2.value === '콩이' && g2.focus, g2);
+      await p.close();
+    }
     ok('콘솔 오류 0', !errs.length, errs);
   } finally { await b.close(); }
   console.log(`hello_ui ${rows.filter(Boolean).length}/${rows.length}`);

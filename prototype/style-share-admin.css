@@ -109,3 +109,5 @@
 #boxBar .boxnote[hidden], #boxBar [hidden] { display: none; }
 /* 좁은 화면: 이름표가 열려 있으면 가리지 않게 숨긴다. 입력·놓기가 이어지도록 display 대신 visibility (M26-27) */
 @media (max-width: 720px) { body:has(#card:not([hidden])) #boxBar { visibility: hidden; } }
+/* 넓은 화면: 이름표(너비 360+여백 32, 오른쪽 16px) 왼쪽으로 비켜 선다 (M26-29) */
+@media (min-width: 721px) { body:has(#card:not([hidden])) #boxBar { right: 420px; max-width: min(290px, calc(100vw - 452px)); } }
