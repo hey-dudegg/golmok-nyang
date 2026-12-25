@@ -19,6 +19,7 @@ create table if not exists public.name_votes (
   name_id uuid references public.names2 on delete cascade,
   uid uuid references auth.users on delete cascade,
   vote text not null check (vote in ('up','down')), primary key (name_id, uid));
+create index if not exists name_votes_uid_idx on public.name_votes (uid);   -- 계정 삭제(cascade)·삭제 요청 uid 검색(M26-21)
 
 -- D-106 투표 횟수 제한용 기록(취소하면 name_votes 행이 지워져 셀 수 없으므로 따로). 본인 1시간 지난 행은 name_vote 가 지운다.
 create table if not exists public.name_vote_log (uid uuid references auth.users on delete cascade, created_at timestamptz not null default now());
@@ -100,6 +101,26 @@ begin
 end $$;
 revoke all on function public.name_vote(uuid, text) from public, anon;
 grant execute on function public.name_vote(uuid, text) to authenticated;
+
+-- 투표 행이 지워지면(계정 삭제 cascade·투표 취소·삭제 요청) 남은 표로 up·down 만 다시 센다. 문장 단위(대량 삭제에도 문장당 1번).
+-- status·hidden_at 은 건드리지 않는다(숨김 판정은 name_vote 가 한다). 이름 자체가 지워지는 cascade 면 갱신할 행이 이미 없어 무해.
+-- name_vote 의 취소(delete)도 이 트리거를 거치지만 같은 값으로 다시 세는 것이라 이중 계산이 아니다.
+create or replace function public.name_votes_recount() returns trigger
+language plpgsql security definer set search_path = '' as $$
+begin
+  update public.names2 n set
+    up = (select count(*) from public.name_votes v where v.name_id = n.id and v.vote = 'up'),
+    down = (select count(*) from public.name_votes v where v.name_id = n.id and v.vote = 'down')
+   where n.id in (select distinct o.name_id from old_votes o)
+     and (n.up, n.down) is distinct from (
+       (select count(*) from public.name_votes v where v.name_id = n.id and v.vote = 'up'),
+       (select count(*) from public.name_votes v where v.name_id = n.id and v.vote = 'down'));
+  return null;
+end $$;
+revoke all on function public.name_votes_recount() from public, anon, authenticated;
+drop trigger if exists name_votes_after_delete on public.name_votes;
+create trigger name_votes_after_delete after delete on public.name_votes
+  referencing old table as old_votes for each statement execute function public.name_votes_recount();
 
 -- 내가 지은 이름 지우기(어드민은 아무거나). 지울 것이 없으면 not_found.
 create or replace function public.name_remove(p_name_id uuid) returns void

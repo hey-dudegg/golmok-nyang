@@ -106,6 +106,23 @@ begin
   perform gn_test.back();
 
 
+  -- ===== [04] 투표가 지워지면 남은 표로 다시 센다(트리거 name_votes_after_delete, M26-21) =====
+  perform gn_test.eq('04 uid 인덱스 3종(name_votes·post_likes·reports)', $$select count(*)::text from pg_indexes where schemaname = 'public' and indexname in ('name_votes_uid_idx', 'post_likes_uid_idx', 'reports_uid_idx')$$, '3');
+  perform gn_test.eq('04 투표 삭제 트리거는 문장 단위', $$select (tgtype & 1)::text || '/' || tgenabled::text from pg_trigger where tgname = 'name_votes_after_delete'$$, '0/O');
+  perform gn_test.as_user('anon2', true); perform public.name_vote(id, 'up') from public.names2 where name = 'A2'; perform gn_test.back();
+  perform gn_test.as_user('mem1', false); perform public.name_vote(id, 'down') from public.names2 where name = 'A2'; perform gn_test.back();
+  perform gn_test.eq('04 A2 투표 3명: up 2 / down 1', $$select up || '/' || down from public.names2 where name = 'A2'$$, '2/1');
+  update public.names2 set status = 'hidden', hidden_at = now() - interval '1 day' where name = 'A2';
+  delete from auth.users where id = gn_test.uid('anon2');
+  perform gn_test.eq('04 계정 삭제(cascade) 뒤 up·down 다시 셈', $$select up || '/' || down from public.names2 where name = 'A2'$$, '1/1');
+  perform gn_test.eq('04 다시 세도 status·hidden_at 은 그대로', $$select status || '/' || (hidden_at < now() - interval '23 hours')::text from public.names2 where name = 'A2'$$, 'hidden/true');
+  delete from public.name_votes where uid = gn_test.uid('mem1');
+  perform gn_test.eq('04 투표 행 삭제(문장) 뒤 다시 셈', $$select up || '/' || down from public.names2 where name = 'A2'$$, '1/0');
+  delete from public.names2 where name = 'A3';
+  perform gn_test.eq('04 이름이 지워져도 안전(cascade)', $$select count(*)::text from public.name_votes where name_id not in (select id from public.names2)$$, '0');
+  delete from public.name_votes;
+  perform gn_test.eq('04 투표 전부 삭제 뒤 남은 이름은 모두 0/0', $$select count(*)::text from public.names2 where up <> 0 or down <> 0$$, '0');
+
   -- 결과를 변수로 옮긴 뒤 일부러 오류를 내 위의 모든 변경을 되돌린다
   select string_agg(name || chr(31) || result, chr(30) order by n)
          || chr(30) || '== 합계: PASS ' || count(*) filter (where result = 'PASS') || ' / FAIL ' || count(*) filter (where result = 'FAIL') || chr(31)

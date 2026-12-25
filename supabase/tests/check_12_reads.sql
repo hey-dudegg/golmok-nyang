@@ -115,10 +115,14 @@ begin
     perform gn_test.back();
 
     -- 그림 있는 글: 경로에 uid 없음(D-134)
+    if to_regprocedure('public.post_attach(uuid)') is not null then
     perform gn_test.as_user('mem1', false);
     insert into storage.objects (bucket_id, name) select 'captures', 'p/' || id::text || '.webp' from public.posts where body = 'hello12';
     perform public.post_attach(id) from public.posts where body = 'hello12';
     perform gn_test.back();
+    else   -- 06 저장소 없음(supabase/off/): 글에 그림 경로만 직접 채운다
+    update public.posts set img = 'p/' || id::text || '.webp' where body = 'hello12';
+    end if;
     perform gn_test.as_user('mem1', false);
     perform gn_test.eq('12 board_list 그림 경로 p/ 로 시작(작성자)', $$select (b->>'img' like 'p/%')::text from jsonb_array_elements(public.board_list()) b where b->>'body' = 'hello12'$$, 'true');
     perform gn_test.eq('12 board_list 그림 글 uid 키·값 없음(작성자)', format($$select (public.board_list()::text like '%%"uid"%%' or public.board_list()::text like %L)::text$$, '%' || gn_test.uid('mem1')::text || '%'), 'false');

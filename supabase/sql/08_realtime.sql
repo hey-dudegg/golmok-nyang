@@ -1,6 +1,6 @@
 -- 08_realtime.sql  (실행 순서: 01~07 뒤, 설계 2차_연결_실시간.md 8-4)
 -- 목적: 홍보 잠금·도배 방지 함수 promo_claim·promo_clear, 표 3개, 비공개 채널 gn:site 의 인가 정책.
---       사람 수는 Presence(클라이언트 track), 홍보는 이 함수가 realtime.send 로 내보낸다. 다시 실행해도 안전하다.
+--       홍보는 이 함수가 realtime.send 로 내보낸다(사람 수는 13_seen.sql 의 seen_ping). 다시 실행해도 안전하다.
 -- 전제: 01(is_admin·app_config). 05 의 gn_text_check 가 있으면 이름 검사에 쓰고, 없으면 길이·모양 검사만 한다(05 를 나중에 실행해도 됨).
 -- [미확인] realtime.send(payload, event, topic, private)·realtime.topic() 시그니처: 테스트 프로젝트에서 check_08_realtime.sql 의 '메시지 내보냄' 줄로 확인.
 -- 값(uid·주소)은 이 파일에 없다.
@@ -117,9 +117,9 @@ revoke all on function public.promo_clear() from public, anon;
 grant execute on function public.promo_claim(text, text) to authenticated;
 grant execute on function public.promo_clear() to authenticated;
 
--- 비공개 채널 gn:site 인가: 읽기(수신)와 Presence 만 허용. broadcast insert 정책이 없으므로 클라이언트 송신은 거부된다.
+-- 비공개 채널 gn:site 인가: 읽기(수신)만 허용한다. 서버가 보내는 broadcast(promo·box) 수신 전용이며, 사람 수는 rpc seen_ping 으로 센다(D-142).
+-- 클라이언트 쓰기(broadcast·presence insert) 정책은 없으므로 송신은 거부된다. 읽기 정책의 extension 은 좁히지 않았다(비공개 채널 가입에 presence 읽기 권한이
+-- 필요한지 서버 쪽 동작을 확인하지 못해, 가입이 막히는 위험을 피함). 예전에 만들었던 presence 쓰기 정책은 아래에서 지운다.
 drop policy if exists gn_site_read on realtime.messages;
 create policy gn_site_read on realtime.messages for select to authenticated using (realtime.topic() = 'gn:site');
 drop policy if exists gn_site_presence on realtime.messages;
-create policy gn_site_presence on realtime.messages for insert to authenticated
-  with check (realtime.topic() = 'gn:site' and extension = 'presence');

@@ -103,7 +103,7 @@ begin
     perform gn_test.eq('08 anon 역할 promo_claim 실행 불가', $$select has_function_privilege('anon', 'public.promo_claim(text,text)', 'execute')::text$$, 'false');
     perform gn_test.eq('08 authenticated 는 promo_claim 실행 가능', $$select has_function_privilege('authenticated', 'public.promo_claim(text,text)', 'execute')::text$$, 'true');
     perform gn_test.eq('08 promo 표 정책 0개', $$select count(*)::text from pg_policies where schemaname = 'public' and tablename like 'promo\_%'$$, '0');
-    perform gn_test.eq('08 채널 정책은 읽기·Presence 2개(broadcast 송신 정책 없음)', $$select string_agg(cmd, ',' order by cmd) from pg_policies where schemaname = 'realtime' and tablename = 'messages' and policyname like 'gn\_site\_%'$$, 'INSERT,SELECT');
+    perform gn_test.eq('08 채널 정책은 읽기 1개(클라이언트 송신·presence 쓰기 정책 없음)', $$select string_agg(cmd, ',' order by cmd) from pg_policies where schemaname = 'realtime' and tablename = 'messages' and policyname like 'gn\_site\_%'$$, 'SELECT');
     perform gn_test.as_user('adm1', false);
     perform gn_test.allowed('08 어드민 promo_clear 허용(다시)', 'select public.promo_clear()');
     perform gn_test.eq('08 어드민 홍보 ok', $$select public.promo_claim('11', '관리냥')->>'ok'$$, 'true');
