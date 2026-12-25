@@ -61,9 +61,9 @@ function collectErrors(page, errs, tag = '') {
 }
 
 // before(page): 주소를 열기 전에 할 일(대화상자 처리, evaluateOnNewDocument 등)
-async function open(browser, rest, { width = 1100, height = 800, errs, settle = 3000, before } = {}) {
+async function open(browser, rest, { width = 1100, height = 800, hasTouch = false, errs, settle = 3000, before } = {}) {
   const p = await browser.newPage();
-  await p.setViewport({ width, height });
+  await p.setViewport({ width, height, hasTouch });
   if (errs) collectErrors(p, errs);
   await p.evaluateOnNewDocument(() => { try { localStorage.setItem('golmok_nobanner', '1'); } catch (e) {} }); // 첫 방문 알림줄이 화면을 가리지 않게(M1-4)
   if (before) await before(p);

@@ -20,6 +20,8 @@ const ALL = [
   ['feedback', 'feedback_ui.js'],
   ['privacy_anon', 'privacy_anon_ui.js'],
   ['namesui', 'names_ui.js'],
+  ['share', 'share_ui.js'],
+  ['hello', 'hello_ui.js'],
   ['findcat', 'find_cat.js'],
   ['backdrop', 'backdrop.js'],
   ['props', 'props.js'],

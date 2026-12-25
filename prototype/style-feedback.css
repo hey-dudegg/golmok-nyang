@@ -43,6 +43,8 @@
 #admin .adfb-row { cursor: pointer; }
 #admin .adfb-mail { white-space: pre-wrap; overflow-wrap: anywhere; }
 /* 개인정보 안내 (M1-4): 첫 방문 알림줄·팝업 */
+/* 이름표가 열려 있으면 띠를 뒤로 보낸다(닫으면 다시 위). 시트·게시판은 그대로 위 */
+body:has(#card:not([hidden])) .pv-banner { z-index: 4; }
 .pv-banner { position: fixed; left: 50%; transform: translateX(-50%); bottom: calc(76px + env(safe-area-inset-bottom, 0px)); z-index: 15; width: min(560px, calc(100vw - 24px)); box-sizing: border-box; display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; padding: 10px 14px; background: var(--panel-solid); border-radius: 14px; box-shadow: var(--shadow); font-size: 12.5px; line-height: 1.5; }
 .pv-link { background: none; border: 0; padding: 0; font: inherit; color: inherit; text-decoration: underline; cursor: pointer; min-height: 24px; }
 .pv-ok { margin-left: auto; min-height: 36px; padding: 0 14px; }

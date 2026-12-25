@@ -6,12 +6,16 @@ import { josa } from '../core/util.js';
 import { gateNeedsMember } from '../state/gate.js';
 import { Bonds } from '../state/members.js';
 import { $, ICON, h } from './dom.js';
+import { Hello } from './hello.js';
 import { namesPanel, renderRanking } from './names_panel.js';
 
 // ── 고양이 이름표 ──
 export function renderCard(app) {
   const el = $('#card');
   const a = app.selected;
+  // 이름 권유(M26-27)는 이름표를 닫거나 이름 탭을 열면 사라진다
+  if (app.nameAsk && (!a || (app.cardTab || 'care') !== 'care' || app.nameAsk !== a.cat.id)) app.nameAsk = null;
+  if (app.helloTick) app.helloTick();
   if (!a) { el.hidden = true; return; }
   el.hidden = false;
   const g = a.cat.g, st = stageOf(g.months);
@@ -48,7 +52,9 @@ export function renderCard(app) {
   const tabs = h('div', { class: 'ctabs', role: 'tablist' },
     h('button', { type: 'button', role: 'tab', 'aria-selected': tab === 'care' ? 'true' : 'false', text: '교감하기', onclick: () => { app.cardTab = 'care'; renderCard(app); } }),
     h('button', { type: 'button', role: 'tab', 'aria-selected': tab === 'names' ? 'true' : 'false', text: '이름 짓기 · 랭킹', onclick: () => { app.cardTab = 'names'; renderCard(app); } }));
-  const body = tab === 'care' ? [now, ...(thought ? [thought] : []), acts] : [namesPanel(app, a)];
+  const ask = tab === 'care' && app.nameAsk === a.cat.id ? h('button', { class: 'btn nameask', type: 'button', text: '이름을 지어 줄까요?', onclick: () => { app.cardTab = 'names'; renderCard(app); $('#card .ctabs [aria-selected="true"]').focus(); } }) : null;
+  if (ask) Hello.nameShown();
+  const body = tab === 'care' ? [now, ...(thought ? [thought] : []), ...(ask ? [ask] : []), acts] : [namesPanel(app, a)];
   el.replaceChildren(head, tags, tabs, ...body);
   if (tab === 'names') renderRanking(app);
 }

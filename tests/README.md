@@ -63,7 +63,9 @@
 | `npm run compare` | snapshot.js + compare.js | 상태 기준값 비교 | `tests/baseline/state.json`과 동일 |
 | `npm run compare:core` | core_ref.js | 페이지의 시험용 노출로 core 계산(unit/ref_cases.js) 기준값 비교 | `tests/baseline/core_ref.json`과 동일 |
 | `npm run test:feedback` | feedback_ui.js | R-16 의견 보내기 실제 화면 경로: 팝업 열고 닫기·포커스·전송·쿨다운·500자·빈 값·허니팟·링크·XSS·실패 유지·어드민 의견함, 390x800 겹침 확인. 그림은 `tests/out/fb_*.png` | 전부 ok, 오류 0 (약 50초) |
-| `npm run test:namesui` | names_ui.js | M2-6a 모의 모드 화면: 이름 짓기 안내 팝업 1회(`gn_names_notice`)·입력칸 아래 안내문, 익명이 가입 시트 없이 이름 제안, 게시판 '준비 중' 안내. 그림은 `tests/out/names_*.png` | 전부 ok, 오류 0 |
+| `npm run test:namesui` | names_ui.js | M2-6a 모의 모드 화면: 안내 팝업 없이 입력칸 아래 안내문, 이웃 등록 숨김(D-147), 익명이 가입 시트 없이 이름 제안, 게시판 '준비 중' 안내. 그림은 `tests/out/names_*.png` | 전부 ok, 오류 0 |
+| `npm run test:share` | share_ui.js | M26-26 공유 시트: 기기 공유 버튼 있음·없음·취소·실패(링크 복사)·복사도 실패, 360px 겹침 없음 | 전부 PASS, 오류 0 |
+| `npm run test:hello` | hello_ui.js (규칙은 unit/hello_rules.test.mjs) | M26-27 첫 안내·이름 권유 1회·다시 온 한 줄(순위·소식·닫기·외출 중·저장 막힘), 360x640 겹침, Trips 6시간 계산 시간. 그림은 `tests/out/hello_*.png` | 전부 PASS, 오류 0 |
 | `npm run test:backdrop` | backdrop.js | R-17 명소 배경: 16곳 모두 생성·이름 표시, 후보 2~3곳 모두 생성, 구성 시간(최대 50ms), 지역 전환 10회 뒤 지오메트리·텍스처·셰이더 수 그대로(누수 0), 시각 변화 때 메시 재생성 없음·밤 창불빛, landmarks.json 404 때 기본 테마로 정상 | 전부 PASS, 오류 0 (약 30초) |
 | `npm run test:props` | props.js | M3-6 오브젝트 O1(기능 스위치 켠 상태 ?props=1): 본네트 y 0.42 유지·차 밑 layer·점유 대체 + 자연스러움 T1~T8(위치 점프·5분 mount<=2·그 자리 반응·츄르·경로 포기·사슬 반복·복원 예외·제거 지연) + 자세 높이·누수 | 전부 PASS |
 | `npm run test:view -- --size 390x800 --shots` | backdrop_view.js | R-17 시야 방식(A 현재·B 담 낮춤·C 카메라 위로) x 16곳 가시성: 기본·근접 시야 카메라를 한 evaluate 안에서 고정해 배경 메시 켬/끔 픽셀 차이 비율(%). 앱의 선택 타이머·camAnim 이 끼어들 틈이 없다. 결과 tests/out/view/visibility_<크기>.json, --shots 면 대표 6곳 그림 | 오류 0 (판단 자료, 합격선 없음. 약 80~90초라 TEST_SLOW=2 권장, run_all 제외) |

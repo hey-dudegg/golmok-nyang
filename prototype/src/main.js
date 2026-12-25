@@ -18,7 +18,7 @@ import { REGIONS } from './adapters/regions_data.js';
 import { store } from './adapters/store.js';
 import { Board } from './state/board.js';
 import { Clock } from './state/clock.js';
-import { Admin, adminPowers, gateNeedsMember, isMemberNow } from './state/gate.js';
+import { Admin, adminPowers, gateNeedsMember, isMemberNow, loginHeld } from './state/gate.js';
 import { Bonds, Member } from './state/members.js';
 import { Names } from './state/names.js';
 import { Recipes } from './state/recipes.js';
@@ -41,6 +41,7 @@ import { initFindCat } from './ui/find_cat.js';
 import { openSignup, requireGate } from './ui/signup.js';
 import { Live, Promo } from './ui/together.js';
 import { BoxUi } from './ui/box.js';
+import { Hello } from './ui/hello.js';
 import { bootAfterCaps, bootErrText } from './app/boot.js';
 import { AppInteract } from './app/interact.js';
 import { AppVisit } from './app/visit.js';
@@ -103,7 +104,7 @@ class App {
     this.last = performance.now(); setupGlLoss(this, { canvas: this.canvas, gl: () => this.s.renderer.getContext() });
     requestAnimationFrame((t) => this.frame(t));
     const step = (n, f) => [n, f]; // 한 단계가 실패해도 다음 단계(특히 Live·BoxUi)는 부른다 (M26-14)
-    bootAfterCaps(initCaps(), [step('notice', () => { if (Caps.notice) toast(Caps.notice); }), step('member', () => Member.load()), step('bonds', () => Bonds.load()), step('recipes', () => Recipes.init()), step('board', () => Board.start()), step('names', () => { if (this.dong) Names.watch(this.dong.c, true); }), step('member_ui', () => this.renderMember()), step('card', () => renderCard(this)), step('live', () => Live.init(this)), step('box', () => BoxUi.init(this)), step('admin', () => AdminPanel.init(this))],
+    bootAfterCaps(initCaps(), [step('notice', () => { if (Caps.notice) toast(Caps.notice); }), step('member', () => Member.load()), step('bonds', () => Bonds.load()), step('recipes', () => Recipes.init()), step('board', () => Board.start()), step('names', () => { if (this.dong) Names.watch(this.dong.c, true); }), step('member_ui', () => this.renderMember()), step('card', () => renderCard(this)), step('live', () => Live.init(this)), step('box', () => BoxUi.init(this)), step('hello', () => Hello.start(this)), step('admin', () => AdminPanel.init(this))],
       (n, e) => logErr('js_error', 'boot ' + n + ': ' + bootErrText(e), { ev: n }), () => { Caps.ready = true; });
     Live.render(); // 접속 중 표시(사람 수 숨김·홍보 잠깐 못 누름, 8-6). 접속이 끝나면 Live.init 이 다시 그린다
     setInterval(() => this.updateClock(), 30000);
@@ -130,6 +131,7 @@ class App {
     else if (Admin.active && Admin.view === 'member') { b.classList.remove('cta'); b.textContent = '회원 화면'; }
     else if (Admin.active) { b.classList.remove('cta'); b.textContent = '어드민'; }
     else { b.classList.add('cta'); b.textContent = '이웃 등록'; }
+    b.hidden = loginHeld() && !Admin.active && !Member.me; // D-147
     this.refreshFab();
   }
   // 회원 전용 버튼에는 작은 자물쇠 (설정표 GATE를 따른다)

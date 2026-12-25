@@ -9,7 +9,7 @@ const { createSupabaseCaps } = await import('../../prototype/src/adapters/supaba
 const { Caps } = await import('../../prototype/src/adapters/caps.js');
 const { gateNeedsMember } = await import('../../prototype/src/state/gate.js');
 
-const snap = (db, path) => new Promise((res, rej) => { const off = db.collection(path).orderBy('x').limit(60).onSnapshot((s) => { off(); res(s.docs.map((d) => ({ id: d.id, ...d.data() }))); }, rej); });
+const snap = (db, path) => new Promise((res, rej) => { const off = db.collection(path).orderBy('x').limit(60).onSnapshot((s) => { off(); res(s.docs.map((d) => ({ id: d.id, ...d.data() }))); }, (e) => { off(); rej(e); }); }); // 실패해도 해제한다(안 하면 주기 타이머가 남아 프로세스가 끝나지 않음)
 const T0 = '2026-11-01T00:00:00Z', T1 = '2026-11-02T00:00:00Z';
 const P = { pollMs: 1e6 };
 
@@ -143,14 +143,20 @@ test('admin_kv·members·모르는 경로', async () => {
   assert.throws(() => db.collection('nothing'), (e) => e.code === 'unsupported');
 });
 
-test('다시 읽기: 처음 한 번, 주기마다, 내 쓰기 뒤, 해제하면 멈춘다', async () => {
+test('다시 읽기: 처음 한 번, 주기마다, 내 쓰기 뒤, 해제하면 멈춘다', async (t) => {
+  t.mock.timers.enable({ apis: ['setInterval'] }); // 주기는 가짜 시계로 넘긴다: 부하로 실제 시간이 밀려도 결과가 같다 (M26-27)
+  const settle = () => new Promise((r) => setImmediate(r)); // 시작된 읽기가 끝날 때까지
   const { client, calls } = makeFake({ rpc: { board_list: () => [] } });
   const db = createDb(client, { pollMs: 25 });
-  let n = 0; const off = db.collection('posts').limit(60).onSnapshot(() => { n++; });
-  await new Promise((r) => setTimeout(r, 120)); assert.ok(n >= 3, '처음+주기 읽기 ' + n);
+  let n = 0; const off = db.collection('posts').limit(60).onSnapshot(() => { n++; }); t.after(off);
+  const reads = () => calls.filter((c) => c.rpc === 'board_list').length;
+  await settle(); assert.equal(n, 1, '처음 한 번');
+  t.mock.timers.tick(24); await settle(); assert.equal(n, 1, '주기 전에는 읽지 않음');
+  t.mock.timers.tick(1); await settle(); assert.equal(n, 2, '첫 주기');
+  t.mock.timers.tick(25); await settle(); assert.equal(n, 3, '둘째 주기');
   const before = n; await db.doc('posts/p1').update({ likes: { me: true } }); assert.ok(n > before, '쓰기 뒤 바로 다시 읽음');
-  off(); const after = n; await new Promise((r) => setTimeout(r, 80)); assert.equal(n, after);
-  assert.ok(calls.some((c) => c.rpc === 'board_list'));
+  off(); const after = n, readsAfter = reads(); assert.ok(readsAfter >= 4);
+  t.mock.timers.tick(100); await settle(); assert.equal(n, after); assert.equal(reads(), readsAfter, '해제 뒤에는 서버도 읽지 않음(타이머 해제)');
 });
 
 test('캡쳐 규격: 긴 변 960, WebP 0.8 시작, 120KB 넘으면 품질을 낮추고, JPEG 대체, 끝내 넘으면 null', async () => {

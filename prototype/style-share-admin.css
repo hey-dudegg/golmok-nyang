@@ -73,6 +73,7 @@
 .sharebtn[aria-disabled="true"] { filter: grayscale(1); opacity: 0.4; cursor: not-allowed; box-shadow: none; border: 1px dashed #8a8f98; }
 .sharebtn .lockbadge { position: absolute; right: -4px; bottom: -4px; width: 18px; height: 18px; border-radius: 50%; background: var(--plate); color: var(--plate-ink); display: grid; place-items: center; filter: none; }
 .sharebtn .lockbadge svg { width: 11px; height: 11px; }
+.sharedevice { width: 100%; min-height: 44px; justify-content: center; }
 .sharesheet .note { overflow-wrap: anywhere; user-select: text; }
 #admin .adrcp-in { width: 100%; box-sizing: border-box; font-family: var(--f-mono); font-size: 11.5px; line-height: 1.4; padding: 6px; background: var(--panel-solid); color: var(--ink); border: 1px solid var(--line); border-radius: 8px; resize: vertical; min-height: 120px; }
 #admin .adrcp-res:empty { display: none; }
@@ -106,3 +107,5 @@
 #boxBar input { flex: 1 1 110px; min-width: 0; padding: 7px 10px; border-radius: 10px; border: 0; box-shadow: inset 0 0 0 1px var(--line); background: var(--panel-solid); color: inherit; font-size: 14px; }
 #boxBar .boxnote { font-size: 12.5px; padding: 0 2px; }
 #boxBar .boxnote[hidden], #boxBar [hidden] { display: none; }
+/* 좁은 화면: 이름표가 열려 있으면 가리지 않게 숨긴다. 입력·놓기가 이어지도록 display 대신 visibility (M26-27) */
+@media (max-width: 720px) { body:has(#card:not([hidden])) #boxBar { visibility: hidden; } }

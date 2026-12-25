@@ -1,4 +1,4 @@
-// M2-6a 화면 시험(모의 모드): 이름 짓기 안내 팝업 1회·입력칸 아래 안내문, 익명 제안·투표(가입 시트 없이), 게시판 글쓰기 '준비 중' 표시.
+// M2-6a 화면 시험(모의 모드): 이름 안내는 입력칸 아래 문구만(팝업 없음), 이웃 등록 버튼 숨김(D-147), 익명 제안·투표(가입 시트 없이), 게시판 글쓰기 '준비 중' 표시.
 // 사용: node tests/names_ui.js   (스크린샷: tests/out/names_*.png)
 const fs = require('fs');
 const path = require('path');
@@ -16,14 +16,9 @@ run('names_ui (익명 이름 짓기·게시판 준비 중)', async () => {
   t('고양이를 골라 이름 탭을 열 수 있다', await openNames());
   await p.waitForSelector('#nameDraft', { timeout: 8000 }).catch(() => {});
   await wait(400);
-  t('처음 열면 안내 팝업이 한 번 뜬다', await has('#namesNoticePop'));
-  t('localStorage gn_names_notice = 1', await p.evaluate(() => localStorage.getItem('gn_names_notice') === '1'));
+  t('안내 팝업이 뜨지 않는다', !(await has('.scrim')) && !(await has('#namesNoticePop')));
   t('입력칸 아래 안내문이 보인다', await p.evaluate(() => { const e = document.querySelector('#namesAnonNote'); return !!e && !e.hidden && e.textContent.includes('지금은 로그인 없이 할 수 있어요'); }));
-  await p.screenshot({ path: path.join(OUT, 'names_popup.png') });
-  await p.evaluate(() => document.querySelector('#namesNoticePop').closest('.scrim').querySelector('button').click());
-  await openNames(); // 다시 그려도 팝업은 다시 안 뜬다
-  await wait(400);
-  t('다시 열어도 팝업은 다시 안 뜬다, 안내문은 남는다', !(await has('#namesNoticePop')) && await has('#namesAnonNote'));
+  await p.screenshot({ path: path.join(OUT, 'names_note.png') });
   // 가입 시트 없이 제안
   // 만 14세 확인(D-139): 체크 없이 제안하면 안내만 나오고 목록에 안 생긴다
   await p.evaluate(() => { const i = document.querySelector('#nameDraft'); i.value = '시험냥'; i.dispatchEvent(new Event('input', { bubbles: true })); document.querySelector('.names form').requestSubmit(); });
@@ -33,6 +28,21 @@ run('names_ui (익명 이름 짓기·게시판 준비 중)', async () => {
   await p.evaluate(() => { const i = document.querySelector('#nameDraft'); i.value = '시험냥'; i.dispatchEvent(new Event('input', { bubbles: true })); document.querySelector('.names form').requestSubmit(); });
   await wait(600);
   t('익명도 가입 시트 없이 이름을 제안한다', !(await has('#nick')) && await p.evaluate(() => /시험냥/.test(document.querySelector('#rankList').textContent)));
+  t('새 이름을 지으면 내일 순위를 보러 오라고 알린다', await p.evaluate(() => [...document.querySelectorAll('.toast')].some((e) => e.textContent === '"시험냥" 이름을 제안했어요. 내일 순위를 보러 오세요')));
+  // 이웃 등록 숨김(D-147): 로그인이 꺼져 있으면 버튼이 숨고 켜면 보인다. 어드민 보기 3가지는 그대로, 막힌 길은 토스트만
+  const member = (s) => p.evaluate(async (o) => {
+    const { Caps } = await import('./src/adapters/caps.js'); const { Admin } = await import('./src/state/gate.js');
+    Caps.features.login = !!o.login; Admin.active = !!o.view; Admin.view = o.view || 'admin'; window.__app.renderMember();
+    const b = document.querySelector('#btnMember'); return { shown: b.getBoundingClientRect().width > 0, text: b.textContent };
+  }, s);
+  let m = await member({}); t('로그인이 꺼져 있으면 이웃 등록 버튼이 숨는다', !m.shown, JSON.stringify(m));
+  m = await member({ login: true }); t('로그인을 켜고 다시 그리면 버튼이 보인다', m.shown && m.text === '이웃 등록', JSON.stringify(m));
+  for (const [view, text] of [['admin', '어드민'], ['member', '회원 화면'], ['guest', '이웃 등록 (비회원 화면)']]) {
+    m = await member({ view }); t(`어드민 보기 ${view} 버튼은 그대로 보인다`, m.shown && m.text === text, JSON.stringify(m));
+  }
+  await p.evaluate(() => { document.querySelectorAll('.toast').forEach((e) => e.remove()); document.querySelector('#btnMember').click(); });
+  t('막힌 길에서는 가입 시트 대신 토스트가 나온다', !(await has('#nick')) && await p.evaluate(() => [...document.querySelectorAll('.toast')].some((e) => e.textContent === '아직 준비 중인 기능이에요')));
+  await member({});
   // 게시판: 준비 중
   await p.evaluate(() => window.__app.openBoard());
   await wait(500);

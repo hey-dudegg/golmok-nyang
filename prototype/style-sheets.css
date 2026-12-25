@@ -64,6 +64,13 @@
 .empty { text-align: center; color: var(--muted); padding: 40px 16px; line-height: 1.6; display: flex; flex-direction: column; align-items: center; gap: 10px; }
 .empty svg { width: 54px; height: 54px; opacity: 0.7; }
 .toast { position: fixed; left: 50%; top: calc(80px + env(safe-area-inset-top, 0px)); transform: translateX(-50%); z-index: 40; background: var(--ink); color: var(--panel-solid); padding: 9px 16px; border-radius: 999px; font-size: 14px; box-shadow: var(--shadow); max-width: calc(100vw - 32px); }
+/* 첫 안내·다시 온 한 줄 (M26-27). 내용이 없을 때는 아무것도 그리지 않는다 */
+#hello { position: fixed; z-index: 5; left: 50%; top: calc(136px + env(safe-area-inset-top, 0px)); transform: translateX(-50%); box-sizing: border-box; width: min(420px, calc(100vw - 32px)); display: flex; align-items: center; gap: 8px; pointer-events: none; }
+#hello.pet, #hello.return { padding: 10px 14px; border-radius: 16px; background: var(--panel-solid); color: var(--ink); box-shadow: var(--shadow); font-size: 14px; line-height: 1.45; }
+#hello.return { pointer-events: auto; padding-right: 8px; }
+#hello span { flex: 1; min-width: 0; word-break: keep-all; overflow-wrap: anywhere; }
+#hello.pet span { text-align: center; }
+#hello button { flex: none; }
 #loading { position: fixed; inset: 0; z-index: 50; display: grid; place-items: center; background: #1c2230; color: #e9edf3; font-family: var(--f-display); font-size: 18px; transition: opacity 0.6s; }
 #loading small { display: block; font-family: var(--f-body); font-size: 13px; opacity: 0.7; margin-top: 6px; text-align: center; }
 
@@ -74,6 +81,9 @@
   .plate .move { padding: 5px 9px; font-size: 12px; }
   .plate .wx { font-size: 12px; }
   .plate .wx svg.i { width: 16px; height: 16px; }
+  #hello { top: auto; bottom: calc(82px + env(safe-area-inset-bottom, 0px)); } /* 실제 아래 위치는 ui/hello.js 가 띠·버튼 높이를 재서 정한다 */
+  #hello.return { gap: 4px; padding-left: 12px; padding-right: 4px; font-size: 13px; }
+  #hello .hello-rank { padding: 6px 8px; font-size: 12.5px; }
   #tools { flex-direction: column; align-items: flex-end; gap: 6px; }
   #tools .hide-sm { display: none; }
   #clock { display: none; }

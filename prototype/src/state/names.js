@@ -46,6 +46,11 @@ export const Names = {
       .sort((a, b) => b.score - a.score || a.dislikes - b.dislikes || (a.createdAt || 0) - (b.createdAt || 0)).slice(0, NAME_RULE.SHOW);
   },
   top() { const r = this.ranked()[0]; return r && r.score > 0 ? r : null; },
+  // 내가 지은 이름 중 10위 안·좋아요 1 이상에서 가장 높은 것 (M26-27)
+  myBest() {
+    const me = this.me(), i = this.ranked().findIndex((n) => n.uid === me && n.score > 0);
+    return i < 0 ? null : { id: this.ranked()[i].id, name: this.ranked()[i].name, rank: i + 1, top: i === 0 };
+  },
   mine() { const me = this.me(); return this.list.filter((n) => n.uid === me && !this.dead(n)).length; },
   saveLocal() { store.set('names2:' + this.dong, this.list); this.emit(); },
   // 입력 정리: 제어문자·보이지 않는 글자 제거, 공백 정리, 길이·글자 종류 제한

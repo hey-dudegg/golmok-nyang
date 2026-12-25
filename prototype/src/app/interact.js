@@ -11,6 +11,7 @@ import { askCat } from '../sim/ask_cat.js';
 import { openCapture } from '../ui/board.js';
 import { renderCard } from '../ui/card.js';
 import { $, h, toast } from '../ui/dom.js';
+import { Hello } from '../ui/hello.js';
 import { requireGate } from '../ui/signup.js';
 
 export class AppInteract {
@@ -37,6 +38,7 @@ export class AppInteract {
       this.thought = { id: a.cat.id, text: res.thought, by: res.by, emo: res.emo };
       const what = act.kind === 'pet' ? `${PET_PARTS.find((x) => x[0] === act.part)[1]} 쓰다듬기` : act.kind === 'churu' ? '츄르' : `"${act.text}"`;
       await Bonds.bump(a.cat.id, res.trust_delta, `${what} → ${REACTIONS[res.reaction].label}`);
+      Hello.afterInteract(this, a);
       renderCard(this);
     });
   }

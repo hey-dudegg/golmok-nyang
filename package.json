@@ -15,6 +15,8 @@
     "test:feedback": "node tests/feedback_ui.js",
     "test:privacy_anon": "node tests/privacy_anon_ui.js",
     "test:namesui": "node tests/names_ui.js",
+    "test:share": "node tests/share_ui.js",
+    "test:hello": "node tests/hello_ui.js",
     "test:fur": "node tests/fur_probe.js --mode flicker --tag run --variants roll,d0.8",
     "test:findcat": "node tests/find_cat.js",
     "test:backdrop": "node tests/backdrop.js",

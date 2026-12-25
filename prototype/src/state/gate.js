@@ -20,6 +20,8 @@ const NAME_KEYS = ['name_suggest', 'name_like', 'name_report'];
 const anonNames = (key) => NAME_KEYS.includes(key) && (Caps.mode === 'supabase' || Caps.mode === 'mock') && !!Caps.features.names_anon;
 export const gateNeedsMember = (key) => !adminPowers() && GATE[key] === '회원' && !anonNames(key) && !isMemberNow();
 export const nickOf = () => (Member.me ? Member.me.nick : Admin.active ? '어드민' : '이웃');
+// 로그인 전에는 이웃 등록을 받지 않는다(D-147). 아티팩트는 Claude 계정이 신분이라 예외. 버튼은 어드민·가입한 이웃에게는 남긴다
+export const loginHeld = () => Caps.mode !== 'artifact' && !Caps.features.login;
 // 공유 채널 켜짐 설정 (D-17). 카카오톡·인스타는 만들어 두고 비활성. 어드민이 화면 확인용으로 켜 볼 수 있다
 export const SHARE_ENABLED = { link: true, x: true, threads: true, kakao: false, insta: false };
 export const PROMO = { lockMs: 10000, showMs: 5000, cooldownMs: 60000 }; // D-15
