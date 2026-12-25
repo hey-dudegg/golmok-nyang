@@ -1,7 +1,7 @@
 // 골목 장면의 테마별 빌더(골목·시장·공원)와 캔버스 텍스처 도우미. scene.js(Scene3D)가 부른다. S = Scene3D 인스턴스
 // 원경(명소 배경)이 보이도록 뒷집·시장 위층·생울타리 높이는 아래 상수 한 곳에서 정한다 (R-17 후속)
 import * as THREE from 'three';
-import { TAU, lerp } from '../core/util.js';
+import { TAU, lerp, makeRng } from '../core/util.js';
 
 // 담 뒤 높이 (원경이 보이도록 낮춤, R-17 후속). 골목 뒷집은 예전 3.2~4.6m 난수를 이 범위로 옮긴다(난수 순서는 그대로)
 export const SCENE_HEIGHTS = { houseMin: 2.45, houseMax: 2.95, marketUpper: 0.35, hedgeTop: 0.62, alleyWall: 2.1, marketWall: 2.6 };
@@ -106,7 +106,8 @@ export function buildAlley(S, E, r, dong, std, box, cyl) {
     x.strokeStyle = '#1f4677'; x.lineWidth = 6; x.strokeRect(6, 6, w - 12, hh - 12); x.beginPath(); x.moveTo(w / 2, 6); x.lineTo(w / 2, hh - 6); x.stroke();
     for (const px of [16, w / 2 + 10]) { x.strokeStyle = '#3a6fb0'; x.lineWidth = 3; x.strokeRect(px, 22, w / 2 - 26, hh * 0.32); x.strokeRect(px, hh * 0.42, w / 2 - 26, hh * 0.5); }
     x.fillStyle = '#c9a54a'; x.fillRect(w / 2 - 22, hh * 0.5, 8, 26);
-    for (let i = 0; i < 260; i++) { x.fillStyle = `rgba(${120 + Math.random() * 60},${60 + Math.random() * 30},30,${0.12 + Math.random() * 0.2})`; x.fillRect(Math.random() * w, hh * (0.75 + Math.random() * 0.25), 2 + Math.random() * 4, 2 + Math.random() * 3); }
+    const rr = makeRng('alley-gate-rust'); // 별도 고정 난수: 기기마다 다른 얼룩이 없게, 장면 난수 r 은 쓰지 않는다
+    for (let i = 0; i < 260; i++) { x.fillStyle = `rgba(${120 + rr() * 60},${60 + rr() * 30},30,${0.12 + rr() * 0.2})`; x.fillRect(rr() * w, hh * (0.75 + rr() * 0.25), 2 + rr() * 4, 2 + rr() * 3); }
   });
   box(1.15, 1.85 * k, 0.06, std({ map: gateTex, roughness: 0.55, metalness: 0.25 }), gx, 0.93 * k, -1.86);
   box(1.32, 0.12, 0.2, std({ color: '#7a756e' }), gx, 1.92 * k, -1.87);

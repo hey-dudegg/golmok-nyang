@@ -78,7 +78,7 @@ export class Scene3D {
     this.env.traverse((o) => { if (o.geometry) o.geometry.dispose(); if (o.material) { (Array.isArray(o.material) ? o.material : [o.material]).forEach((m) => { if (m.map) m.map.dispose(); m.dispose(); }); } });
     this.scene.remove(this.env); this.env = new THREE.Group(); this.scene.add(this.env); this.obstacles = [];
   }
-  build(theme, dong, seed, landmark) {
+  build(theme, dong, seed, landmark, nowMs = Date.now()) { // nowMs: 세계 시각(은행잎 수의 달). 장면 난수 r 은 달·기기와 무관해야 한다(D-19)
     this.clearEnv(); this.backdrop = null;
     this.theme = theme;
     const r = makeRng(seed);
@@ -104,18 +104,20 @@ export class Scene3D {
     }, [3, 2]);
     const ground = new THREE.Mesh(new THREE.PlaneGeometry(24, 16), std({ map: groundTex }));
     ground.rotation.x = -Math.PI / 2; ground.receiveShadow = true; E.add(ground);
-    // 은행잎 (10~11월)
-    const month = new Date().getMonth();
-    const leafN = month >= 9 && month <= 10 ? 260 : month === 8 ? 60 : 20;
+    // 은행잎 (9~11월 많이): 첫 20개는 항상 장면 난수 r 로 그리고(모든 달에 같은 소비량 = 뒤의 화분·의자·벤치·길찾기가 달에 흔들리지 않음),
+    // 더 필요한 잎은 별도 난수로 그린다. 달은 세계 시각의 한국 시간(기기 시간대·자정 경계와 무관)
+    const month = new Date(nowMs + 9 * 3600000).getUTCMonth();
+    const leafN = month >= 9 && month <= 10 ? 260 : month === 8 ? 60 : 20, LEAF_BASE = 20, rl = makeRng(seed + ':leaf');
     const leafGeo = new THREE.CircleGeometry(0.035, 6, 0, Math.PI * 0.9);
     const leaves = new THREE.InstancedMesh(leafGeo, std({ color: 0xffffff, side: THREE.DoubleSide }), leafN);
     const lm = new THREE.Matrix4(), lq = new THREE.Quaternion(), lc = new THREE.Color();
     for (let i = 0; i < leafN; i++) {
-      const lx = r.range(-4.5, 4.5), lz = r.range(-1.8, 2.5);
-      lq.setFromEuler(new THREE.Euler(-Math.PI / 2 + r.range(-0.2, 0.2), 0, r() * TAU));
-      lm.compose(new THREE.Vector3(lx, 0.003 + i * 0.00001, lz), lq, new THREE.Vector3(1, 1, 1).multiplyScalar(r.range(0.7, 1.2)));
+      const q = i < LEAF_BASE ? r : rl; // 잎 하나는 난수 6번(range 2·range·r()·range·pick)
+      const lx = q.range(-4.5, 4.5), lz = q.range(-1.8, 2.5);
+      lq.setFromEuler(new THREE.Euler(-Math.PI / 2 + q.range(-0.2, 0.2), 0, q() * TAU));
+      lm.compose(new THREE.Vector3(lx, 0.003 + i * 0.00001, lz), lq, new THREE.Vector3(1, 1, 1).multiplyScalar(q.range(0.7, 1.2)));
       leaves.setMatrixAt(i, lm);
-      leaves.setColorAt(i, lc.set(r.pick(['#e8b931', '#f0c94a', '#d9a21f', '#c98a2a', '#e6c25a'])));
+      leaves.setColorAt(i, lc.set(q.pick(['#e8b931', '#f0c94a', '#d9a21f', '#c98a2a', '#e6c25a'])));
     }
     leaves.receiveShadow = true; E.add(leaves);
 

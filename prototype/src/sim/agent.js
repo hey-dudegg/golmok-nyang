@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { ACTIONS, BOUNDS, REACTIONS, STEP } from '../core/behavior.js';
 import { REACT_META } from '../core/touch_rules.js';
-import { TAU, angDiff, clamp, damp, dampAngle, lerp, makeRng, smooth } from '../core/util.js';
+import { TAU, angDiff, clamp, damp, dampAngle, hashStr, lerp, makeRng, smooth } from '../core/util.js';
 import { Clock } from '../state/clock.js';
 import { worldNow } from '../state/world_time.js';
 import { PoseQueue, blendPose } from '../core/pose_plan.js';
@@ -11,7 +11,8 @@ import { PS, hopTick, leaveSteps, noteAct, propFrameTick, resetSlot, slotReactSt
 
 export class CatAgent {
   constructor(cat, view, world, rng) {
-    this.cat = cat; this.v = view; this.world = world; this.r = rng;
+    this.cat = cat; this.v = view; this.world = world; this.r = rng; // r: 일정이 정한 행동 안의 난수(beginEntry 가 일정 seed 로 다시 만든다, D-19). rm: 깜빡임·귀·울음 같은 미세 동작은 기기별
+    this.rm = makeRng(cat.id + ':m:' + Date.now()); this.eT = 0; this._rt = {};
     this.p = cat.g.personality; this.kitten = cat.g.months < 6;
     this.x = 0; this.z = 0; this.yaw = 0; this.yawTarget = 0;
     this.E = rng.range(0.35, 1); this.B = rng.range(0, 0.6);
@@ -79,6 +80,7 @@ export class CatAgent {
   beginEntry(entry, resume) {
     this.entry = entry; this.isReaction = false; this.override = false;
     const A = ACTIONS[entry.key] || ACTIONS.sit, H = Clock.home(entry, this.world), r = makeRng(entry.seed + (resume ? ':r' : ''));
+    this.r = makeRng(entry.seed + ':a' + (resume ? ':r' : '')); this.eT = 0; this._rt = {}; // 행동 안의 난수·시각 칸을 일정에서 정한다
     const st = Clock.stateAt(this.cat, entry.t0, false);
     this.E = 1 - st.needs.sleep; this.B = st.needs.play;
     this.action = entry.key; this.lastAction = entry.key;
@@ -89,6 +91,12 @@ export class CatAgent {
     if (walk) this.steps.push(STEP.walk(H.x, H.z, 1.1, { timeout: 24 }));
     this.steps.push(STEP.lazy((a) => { a.label = A.label; a.world.onLabel && a.world.onLabel(a); const st = A.steps(a, r); if (!resume) noteAct(a, entry.key); return st; }), STEP.hold());
     this.world.onLabel && this.world.onLabel(this);
+  }
+  // 시각 칸 기준 확률(D-19): 프레임 수가 아니라 행동 시작 후 시간(eT)의 0.1초 칸마다 한 번 판정한다. p60 = 60fps 에서 프레임당 확률.
+  // 칸마다 한 번만 true 를 돌려주고, 판정은 일정 seed 와 칸 번호로만 정해져 기기·프레임율과 무관하다(같은 행동의 같은 순간은 같은 결과).
+  rt(p60, salt = '') {
+    const k = Math.floor(this.eT * 10); if (this._rt[salt] === k) return false; this._rt[salt] = k;
+    return hashStr((this.entry ? this.entry.seed : this.cat.id) + ':rt:' + salt + ':' + k) / 4294967296 < 1 - Math.pow(1 - p60, 6);
   }
   clockTick(now) {
     if (!this.clk || !this.entry || this.manual) return;
@@ -189,7 +197,7 @@ export class CatAgent {
   }
   // ── 매 프레임 ──
   update(dt) {
-    this.time += dt;
+    this.time += dt; this.eT += dt;
     const t = this.time;
     // 욕구 변화
     const moving = this.move && !this.arrived;
@@ -297,17 +305,17 @@ export class CatAgent {
     F.hdp += this.lookPitch * (1 - Math.abs(F.hr) * 0.5);
     // 눈 깜빡임
     this.blinkT -= dt;
-    if (this.blinkT < 0) { this.blink = 0.16; this.blinkT = this.r.range(2.5, 6.5); }
+    if (this.blinkT < 0) { this.blink = 0.16; this.blinkT = this.rm.range(2.5, 6.5); }
     if (this.blink > 0) { this.blink -= dt; F.eye *= 0.08; }
     if (this.slowT > 0) { this.slowT -= dt; const k = 1 - this.slowT / 1.6; F.eye *= 1 - Math.sin(k * Math.PI) * 0.88; }
     // 귀 쫑긋
     for (let i = 0; i < 2; i++) {
-      this.earT[i] -= dt; if (this.earT[i] < 0) { this.earK[i] = 0.3; this.earT[i] = this.r.range(3, 11); }
+      this.earT[i] -= dt; if (this.earT[i] < 0) { this.earK[i] = 0.3; this.earT[i] = this.rm.range(3, 11); }
       if (this.earK[i] > 0) { this.earK[i] -= dt; const k = Math.sin((this.earK[i] / 0.3) * Math.PI) * 0.55; if (i === 0) F.eL += k; else F.eR += k; }
     }
     // 가끔 울기
     this.meowT -= dt;
-    if (this.meowT < 0) { this.meowT = this.r.range(25, 70); if (F.eye > 0.3 && !this.isReaction && !this.enc) this.say(this.kitten ? this.r.pick(['미야', '먀아', '삐약']) : this.r.pick(['냥', '야옹', '냐아', '앵'])); }
+    if (this.meowT < 0) { this.meowT = this.rm.range(25, 70); if (F.eye > 0.3 && !this.isReaction && !this.enc) this.say(this.kitten ? this.rm.pick(['미야', '먀아', '삐약']) : this.rm.pick(['냥', '야옹', '냐아', '앵'])); }
     propFrameTick(this, dt);
     // 배치
     this.v.root.position.x = this.x; this.v.root.position.z = this.z;

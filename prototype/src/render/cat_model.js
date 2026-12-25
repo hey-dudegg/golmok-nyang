@@ -376,7 +376,10 @@ export class CatView {
   dispose() {
     this.mesh.geometry.dispose(); this.mat.dispose(); this.eyeMat.dispose();
     if (this.eyeMatR && this.eyeMatR !== this.eyeMat) this.eyeMatR.dispose();
-    this.root.traverse((o) => { if (o.geometry && o.geometry !== SHADOW_GEO) o.geometry.dispose(); });
+    this.root.traverse((o) => { // 코·입·귀 안쪽·수염 재질까지 해제(공유 그림자 재질 SHADOW_MAT 은 모든 고양이가 쓰므로 제외, M26-22)
+      if (o.geometry && o.geometry !== SHADOW_GEO) o.geometry.dispose();
+      if (o.material && o.material !== SHADOW_MAT) (Array.isArray(o.material) ? o.material : [o.material]).forEach((m) => m.dispose());
+    });
   }
 }
 

@@ -122,13 +122,13 @@ test('Turnstile: siteverify 장애(네트워크·5xx·깨진 응답)는 502 capt
     assert.equal(res.status, 502); assert.equal(j.code, 'captcha_unavailable');
   }
 });
-test('Turnstile: 허니팟·형식 오류·IP 한도는 siteverify 호출 전에 걸린다', async () => {
+test('Turnstile: 허니팟·형식 오류는 siteverify 호출 전에 걸리고, 전송 한도(1분 3건)는 캡차 통과 뒤에 센다 (M26-23)', async () => {
   const f = mkT(okV);
   assert.equal((await run(req({ ...withTok, honey: 'x' }, { headers: ip() }), ENVT, f)).res.status, 200);
   assert.equal((await run(req({ ...withTok, body: '' }, { headers: ip() }), ENVT, f)).res.status, 400);
   const same = { 'CF-Connecting-IP': '10.9.9.9' }; const t0 = 1e12;
   for (let i = 0; i < 3; i++) await run(req(withTok, { headers: same }), ENVT, mkT(okV), t0);
-  const f2 = mkT(okV); assert.equal((await run(req(withTok, { headers: same }), ENVT, f2, t0)).res.status, 429); assert.equal(f2.calls.length, 0);
+  const f2 = mkT(okV); assert.equal((await run(req(withTok, { headers: same }), ENVT, f2, t0)).res.status, 429); assert.equal(f2.calls.filter((c) => c.u === VERIFY).length, 1); assert.equal(f2.calls.length, 1); // 확인은 했고 Web3Forms 는 안 불렀다
   assert.equal(f.calls.length, 0);
 });
 test('Turnstile: 토큰 길이 상한(2048자) 토큰은 본문 한도에 걸리지 않는다', async () => {

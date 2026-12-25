@@ -1,7 +1,7 @@
 // core/genome.js: 무늬·눈·성격·이름과 지역 마스코트 생성 (원래 index.html 30_genome 구역, D-33 단계 2)
 // 같은 시드 -> 같은 고양이(결정적). three 대신 core/color.js 의 mixHex 로 눈 색을 섞는다(three.js 0.160 Color 와 같은 계산).
 import { clamp, makeRng } from './util.js';
-import { DAY, EPOCH, TIME_SCALE } from './time.js';
+import { DAY, EPOCH, TIME_SCALE, ageMonthsAt } from './time.js';
 import { mixHex } from './color.js';
 export const PATTERNS = {
   mackerel:   { label: '고등어', w: 20, base: ['#8b7c69', '#80786f', '#93806a'], stripe: '#2a2521', stripeAmt: 0.95, nose: '#a8625a', names: ['고등어', '꽁치', '줄무늬', '호랑이', '삼치', '갈치'] },
@@ -117,7 +117,7 @@ export function dongPopulation(dong, now = Date.now()) {
   const sex = r.chance(0.55) ? 'f' : 'm';
   const stage = r.weighted([['kit', 3], ['teen', 2], ['adult', 5]]);
   const ageAtEpoch = stage === 'kit' ? r.range(0.4, 3.5) : stage === 'teen' ? r.range(5, 10) : r.range(13, 72);
-  const months = ageAtEpoch + ((now - EPOCH) / DAY) * TIME_SCALE / 30.4;
+  const months = ageMonthsAt(ageAtEpoch, now);
   const g = makeGenome(makeRng('mascotg:' + dong.c), { sex, months });
   const cat = { id: dong.c + '-m', idx: 0, dong: dong.c, g, name: '', born: EPOCH - (ageAtEpoch * 30.4 / TIME_SCALE) * DAY, mother: null, litter: null, here: true };
   cat.defaultName = nameFor(r, g, new Set());

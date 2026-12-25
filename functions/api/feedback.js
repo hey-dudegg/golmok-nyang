@@ -8,21 +8,23 @@ export const MAX_BODY_BYTES = 4096 + MAX_TOKEN_CHARS + 256; // 의견 글 한도
 const VERIFY_URL = 'https://challenges.cloudflare.com/turnstile/v0/siteverify';
 const VERIFY_MS = 5000;
 export const CAPTCHA_ACTION = 'feedback';
-export const RATE = { windowMs: 60000, max: 3, keep: 2000 }; // 같은 IP 1분 3건(이 인스턴스 메모리 안에서만 센다: 보조 수단)
+export const RATE = { windowMs: 60000, max: 3, keep: 2000 }; // 전송 한도: 같은 IP 1분 3건(이 인스턴스 메모리 안에서만 센다: 보조 수단). 캡차를 통과한 요청만 센다(M26-23)
+export const RATE_VERIFY = { windowMs: 60000, max: 10, keep: 2000 }; // 캡차 확인 호출 한도: 같은 IP 1분 10건(전송 한도와 따로)
+export const WEB3FORMS_MS = 10000; // Web3Forms 호출 제한(M26-23). 화면은 이보다 길게 기다린다
 const WEB3FORMS_URL = 'https://api.web3forms.com/submit';
-const hits = new Map(); // ip -> [시각 ms]
+const hits = new Map(), vhits = new Map(); // ip -> [시각 ms]
 
 const json = (status, body, extra = {}) => new Response(JSON.stringify(body), {
   status, headers: { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store', ...extra },
 });
 const fail = (status, code, extra) => json(status, { ok: false, code }, extra);
 
-function limited(ip, now) {
+function limited(ip, now, map = hits, rate = RATE) {
   if (!ip) return false;
-  const list = (hits.get(ip) || []).filter((t) => now - t < RATE.windowMs);
-  if (list.length >= RATE.max) { hits.set(ip, list); return true; }
-  list.push(now); hits.set(ip, list);
-  if (hits.size > RATE.keep) hits.delete(hits.keys().next().value); // 메모리 상한
+  const list = (map.get(ip) || []).filter((t) => now - t < rate.windowMs);
+  if (list.length >= rate.max) { map.set(ip, list); return true; }
+  list.push(now); map.set(ip, list);
+  if (map.size > rate.keep) map.delete(map.keys().next().value); // 메모리 상한
   return false;
 }
 
@@ -67,19 +69,24 @@ export async function onRequest({ request, env, now = Date.now(), fetchImpl = fe
   if (v.silent) return json(200, { ok: true }); // 허니팟: 성공처럼 보이고 보내지 않는다
   if (!v.ok) return fail(400, 'invalid');
   if (!env || !env.WEB3FORMS_ACCESS_KEY) return fail(503, 'config');
-  if (limited(request.headers.get('CF-Connecting-IP'), now)) return fail(429, 'rate', { 'Retry-After': '60' });
-  if (env.TURNSTILE_SECRET_KEY) {
+  const ip = request.headers.get('CF-Connecting-IP');
+  if (env.TURNSTILE_SECRET_KEY) { // 캡차 실패가 전송 한도를 쓰지 않게: 확인 호출은 따로 세고, 통과한 요청만 전송 한도에 넣는다 (M26-23)
+    if (limited(ip, now, vhits, RATE_VERIFY)) return fail(429, 'rate', { 'Retry-After': '60' });
     const bad = await verifyCaptcha(data.token, env.TURNSTILE_SECRET_KEY, new URL(request.url).hostname, fetchImpl);
     if (bad) return bad;
   }
+  if (limited(ip, now)) return fail(429, 'rate', { 'Retry-After': '60' });
   const m = mailPreview(v.clean);
+  const ctl = typeof AbortController === 'function' ? new AbortController() : null;
+  const timer = ctl ? setTimeout(() => ctl.abort(), WEB3FORMS_MS) : null;
   try {
     const r = await fetchImpl(WEB3FORMS_URL, {
       method: 'POST', headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
-      body: JSON.stringify({ access_key: env.WEB3FORMS_ACCESS_KEY, subject: m.subject, name: m.name, message: m.message }),
+      body: JSON.stringify({ access_key: env.WEB3FORMS_ACCESS_KEY, subject: m.subject, name: m.name, message: m.message }), ...(ctl ? { signal: ctl.signal } : {}),
     });
     const j = await r.json().catch(() => ({}));
     if (!r.ok || j.success === false) return fail(502, 'upstream');
-  } catch (e) { return fail(502, 'upstream'); }
+  } catch (e) { return ctl && ctl.signal.aborted ? fail(504, 'timeout') : fail(502, 'upstream'); } // 시간 초과: 이미 전달됐을 수 있다
+  finally { if (timer) clearTimeout(timer); }
   return json(200, { ok: true });
 }

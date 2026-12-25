@@ -52,8 +52,8 @@ export function slotReactSteps(a, k) {
 }
 
 // ── 행동 표 ──
-const lieFx = (a, t) => { if (Math.floor(t * 0.17) !== a._lk) { a._lk = Math.floor(t * 0.17); a.lookRandom(); } if (a.r() < 0.004) a.slowBlink(); };
-const crateSitStep = (r, d) => STEP.pose(...(r() < 0.3 ? ['loaf', d, CRATE_TAIL_LOAF] : ['sit', d, CRATE_TAIL]), (a, t) => { if (Math.floor(t * 0.25) !== a._lk) { a._lk = Math.floor(t * 0.25); a.lookRandom(); } if (a.r() < 0.004) a.slowBlink(); });
+const lieFx = (a, t) => { if (Math.floor(t * 0.17) !== a._lk) { a._lk = Math.floor(t * 0.17); a.lookRandom(); } if (a.rt(0.004, 'sb')) a.slowBlink(); };
+const crateSitStep = (r, d) => STEP.pose(...(r() < 0.3 ? ['loaf', d, CRATE_TAIL_LOAF] : ['sit', d, CRATE_TAIL]), (a, t) => { if (Math.floor(t * 0.25) !== a._lk) { a._lk = Math.floor(t * 0.25); a.lookRandom(); } if (a.rt(0.004, 'sb')) a.slowBlink(); });
 export const PROP_ACTIONS = {
   hoodLoaf: { label: '본네트에서 엎드린 중',
     score: (a) => { const S = pickSlot(a, 'hoodLoaf'); return S ? 0.30 + a.world.day * 0.55 + S.slot.warm * 0.4 + a.p.bold * 0.35 + (1 - a.E) * 0.3 : 0; },
@@ -67,7 +67,7 @@ export const PROP_ACTIONS = {
   wallLoaf: { label: '담 위에 엎드린 중', // 호기심은 성격값이 따로 없어 장난기(playful)로 대신한다 (설계 3장: 새 성격 값 없음)
     score: (a) => { const S = pickSlot(a, 'wallLoaf'); return S ? 0.25 + a.p.bold * 0.5 + a.p.playful * 0.5 + a.world.day * 0.3 : 0; },
     steps: (a, r) => {
-      const alertLook = () => STEP.pose('alert', r.range(1.6, 3), null, (a) => { if (a.r() < 0.05) a.lookRandom(); }); // 가끔 두리번
+      const alertLook = () => STEP.pose('alert', r.range(1.6, 3), null, (a) => { if (a.rt(0.05, 'lk')) a.lookRandom(); }); // 가끔 두리번
       const lie = (d) => { const s = [STEP.pose('lie', d, null, lieFx)]; if (r() < 0.3) s.push(alertLook(), STEP.pose('lie', r.range(3, 8), null, lieFx)); return s; };
       if (a.slot && a.slot.action === 'wallLoaf') return [...lie(r.range(8, 20)), PS.dismount(false)]; // 반응 뒤 이어서
       const P = pickApproach(a, 'wallLoaf');
@@ -79,7 +79,7 @@ export const PROP_ACTIONS = {
     score: (a) => { const S = pickSlot(a, 'crateSit'); if (!S) return 0; const v = 0.30 + (a.kitten ? 0.6 : 0) + (1 - a.p.bold) * 0.3 + a.p.playful * 0.2, g = a.world.gift;
       return g && S.prop.look === 'gift' ? v * (g.age < GIFT.newMs ? GIFT.multNew : GIFT.mult) : v; }, // 선물 상자: 배수 2.5(처음 15분 4)
     steps: (a, r) => {
-      const sit = (d) => STEP.pose(...(r() < 0.3 ? ['loaf', d, CRATE_TAIL_LOAF] : ['sit', d, CRATE_TAIL]), (a, t) => { if (Math.floor(t * 0.25) !== a._lk) { a._lk = Math.floor(t * 0.25); a.lookRandom(); } if (a.r() < 0.004) a.slowBlink(); });
+      const sit = (d) => STEP.pose(...(r() < 0.3 ? ['loaf', d, CRATE_TAIL_LOAF] : ['sit', d, CRATE_TAIL]), (a, t) => { if (Math.floor(t * 0.25) !== a._lk) { a._lk = Math.floor(t * 0.25); a.lookRandom(); } if (a.rt(0.004, 'sb')) a.slowBlink(); });
       if (a.slot && a.slot.action === 'crateSit') return [sit(r.range(5, 14)), ...crateExit(a, r)]; // 반응 뒤 이어서
       const P = pickApproach(a, 'crateSit');
       if (!P) return [STEP.pose('sit', 2)];
@@ -134,7 +134,7 @@ export const PROP_ACTIONS = {
   towerLookout: { label: '캣타워 꼭대기에서 망보는 중',
     score: (a) => { const S = pickSlot(a, 'towerLookout'); return S ? 0.20 + a.p.bold * 0.5 + a.p.playful * 0.4 + a.world.day * 0.3 : 0; },
     steps: (a, r) => {
-      const look = (d) => STEP.pose('sit', d, null, (a, t) => { if (Math.floor(t / 8) !== a._lk) { a._lk = Math.floor(t / 8); a.lookRandom(); } if (a.r() < 0.004) a.slowBlink(); }); // 6~10초마다 두리번
+      const look = (d) => STEP.pose('sit', d, null, (a, t) => { if (Math.floor(t / 8) !== a._lk) { a._lk = Math.floor(t / 8); a.lookRandom(); } if (a.rt(0.004, 'sb')) a.slowBlink(); }); // 6~10초마다 두리번
       if (a.slot && a.slot.action === 'towerLookout') return [look(r.range(8, 20)), PS.dismount(false)];
       const P = pickApproach(a, 'towerLookout');
       if (!P) return [STEP.pose('sit', 2)];

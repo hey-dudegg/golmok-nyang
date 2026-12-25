@@ -3,7 +3,7 @@
 // 방문자에게 보이는 공개 키만 다룬다. 관리자 키는 쓰지 않는다(D-11).
 import { FEATURES_DEFAULT } from '../config.js';
 import { createDb } from './supabase_db.js';
-import { createRoom, createLock } from './supabase_room.js';
+import { createRoom, createLock, socketReconnectMs } from './supabase_room.js';
 import { createBox } from './box.js';
 import { createLimitedFetch } from './net_limit.js';
 
@@ -19,7 +19,7 @@ export function pickSupabaseConfig(cfg, hostname) {
 // vendor 의 supabase-js 를 import map 이름으로 받는다(D-78). 못 받으면 던진다.
 export async function loadSupabaseClient(cfg) {
   const { createClient } = await import('supabase-js');
-  return createClient(cfg.url, cfg.key, { auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true }, global: { fetch: createLimitedFetch((...a) => fetch(...a)) } }); // 서버 무응답 15초 제한(M26-19)
+  return createClient(cfg.url, cfg.key, { auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true }, realtime: { reconnectAfterMs: (n) => socketReconnectMs(n) }, global: { fetch: createLimitedFetch((...a) => fetch(...a)) } }); // 서버 무응답 15초 제한(M26-19)
 }
 
 // 시작 때 app_config.features 1회 읽기(설계 2-1). 못 읽거나 모양이 틀리면 기본값. 불린 키만 덮어쓴다.

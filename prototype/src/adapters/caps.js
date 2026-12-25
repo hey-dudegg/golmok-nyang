@@ -29,6 +29,7 @@ export async function initCaps(opts = {}) {
         Object.assign(Caps, { user: c.user, db: c.db, room: c.room, lock: c.lock, box: c.box });
         Caps.features = c.features; Caps.shared = !!Caps.db;
         Caps.log = createLogger('supabase', { client, anonId: Caps.uid }); // 실전 로그 전송(L-3). 실패는 조용히 무시
+        if (c.room && c.room.onIssue) c.room.onIssue((msg, ctx) => { try { Caps.log.warn('client', 'js_error', msg, ctx); } catch (e) {} }); // 채널 끊김·집계 실패는 5분에 1회(room 이 제한)
       } catch (e) { // 못 받았거나 로그인·첫 읽기 실패: 이 브라우저 체험 모드로 (설계 5-2)
         console.warn('[supabase] 연결 실패', e?.message || e); // 원인만 남김(키·uid 없음)
         Caps.mode = 'static'; Caps.uid = null; Caps.user = null; Caps.db = null; Caps.shared = false; Caps.features = { ...FEATURES_DEFAULT }; Caps.notice = SUPABASE_FAIL_NOTICE;

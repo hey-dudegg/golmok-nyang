@@ -11,6 +11,9 @@ import { adminPowers, isMemberNow } from './gate.js';
 //  · 싫어요가 좋아요보다 많아지면 삭제 (제안자는 제안과 함께 좋아요 1로 시작) · 신고가 5개 쌓이면 삭제 (한 세션 한 번, 횟수는 화면에 안 보임)
 //  · 랭킹: 좋아요 많은 순 -> 싫어요 적은 순 -> 먼저 제안한 순 · 지역당 이름은 최대 NAME_CAP개
 // 저장 위치는 names2/ (예전 names/ 하트 기록은 지우지 않고 읽지 않는다 = 보이지 않음, D-20)
+// 서버 응답을 기다리는 이름별 기록: base 는 서버에서 확인된 값, at 은 그 값을 확인한 요청 순번 (M26-23)
+const flight = new WeakMap();
+
 export const Names = {
   dong: null, list: [], unsub: null, listeners: [], ready: false, asUid: null, // asUid: 어드민 시험용 가짜 세션
   on(fn) { this.listeners.push(fn); },
@@ -63,11 +66,28 @@ export const Names = {
   async patch(item, fields) { // 바뀐 필드를 저장하고, 규칙에 걸리면 삭제 표시까지 한 번에
     this.needReady();
     const n = this.list.find((x) => x.id === item.id) || item;
+    let f = null, seq = 0;
+    if (Caps.db) {
+      f = flight.get(n) || { pending: 0, seq: 0, base: {}, at: {}, failed: false }; flight.set(n, f);
+      for (const k of [...Object.keys(fields), 'gone']) if (!(k in f.base)) f.base[k] = n[k];
+      f.pending++; seq = ++f.seq;
+    }
     Object.assign(n, fields);
     const gone = this.dead(n);
     if (gone) n.gone = true;
-    if (Caps.db) await Caps.db.doc('names2/' + this.dong + '/list/' + item.id).update(gone ? { ...fields, gone: true } : fields);
-    else this.saveLocal();
+    if (Caps.db) {
+      const sent = gone ? { ...fields, gone: true } : fields;
+      try {
+        await Caps.db.doc('names2/' + this.dong + '/list/' + item.id).update(sent);
+        for (const k of Object.keys(sent)) if (!(f.at[k] > seq)) { f.base[k] = sent[k]; f.at[k] = seq; }
+      } catch (ex) { f.failed = true; throw ex; }
+      finally { // 마지막 응답까지 온 뒤, 하나라도 실패했으면 서버에서 확인된 값으로 되돌린다. 그 사이 목록이 새로 읽혔으면 건드리지 않는다 (M26-23)
+        if (--f.pending === 0) {
+          flight.delete(n);
+          if (f.failed && this.list.find((x) => x.id === item.id) === n) { Object.assign(n, f.base); this.emit(); }
+        }
+      }
+    } else this.saveLocal();
     if (Caps.db) this.emit();
     return { gone };
   },

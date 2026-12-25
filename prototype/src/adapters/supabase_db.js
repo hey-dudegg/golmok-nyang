@@ -15,7 +15,7 @@ export function toError(e) {
   if (!code && e && (e.code === '42501' || e.statusCode === '403' || e.status === 403 || /row-level security/i.test(msg))) code = 'need_member';
   if (!code && e && e.code === '23505') code = 'dup';
   if (!code && e && (e.statusCode === '413' || e.status === 413)) code = 'too_large';
-  if (!code && ((e && (e.name === 'TypeError' || e.status === 0)) || /failed to fetch|network|load failed/i.test(msg))) code = 'network';
+  if (!code && ((e && (e.name === 'TypeError' || e.name === 'TimeoutError' || e.name === 'AbortError' || e.status === 0)) || /failed to fetch|network|load failed|timeouterror|aborterror|server timeout/i.test(msg))) code = 'network';
   return coded(code || 'unknown', msg);
 }
 
@@ -32,8 +32,8 @@ export function createDb(client, opts = {}) {
 
   // 처음 한 번 읽고 pollMs 마다 다시 읽는다. 숨은 탭은 건너뛴다. 돌려주는 함수를 부르면 그만둔다
   function listen(kind, read, f, errf) {
-    let live = true;
-    const run = async () => { try { const docs = await read(); if (live) f({ docs }); } catch (e) { if (live && errf) errf(toError(e)); } };
+    let live = true, seq = 0; // seq: 읽기 순번. 더 늦게 시작한 읽기가 있으면 먼저 시작한 읽기의 늦은 응답은 버린다 (M26-23)
+    const run = async () => { const my = ++seq; try { const docs = await read(); if (live && my === seq) f({ docs }); } catch (e) { if (live && my === seq && errf) errf(toError(e)); } };
     const w = { kind, run }; watchers.add(w);
     run();
     const timer = setInterval(() => { if (typeof document !== 'undefined' && document.hidden) return; run(); }, pollMs);

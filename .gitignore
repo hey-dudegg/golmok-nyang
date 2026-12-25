@@ -84,3 +84,7 @@ supabase/private/
 # 사용자 Supabase 접속 메모(공개 키라도 저장소 밖에 둠)
 superbase.txt
 supabase.txt
+# Codex용 규칙 사본 (내 컴퓨터에만 둠)
+AGENTS.md
+.agents/
+.codex/

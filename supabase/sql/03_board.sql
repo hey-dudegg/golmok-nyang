@@ -26,6 +26,8 @@ create index if not exists post_comments_post_idx on public.post_comments (post_
 create table if not exists public.post_likes (
   post_id uuid references public.posts on delete cascade,
   uid uuid references auth.users on delete cascade, primary key (post_id, uid));
+-- 계정 삭제(cascade)·삭제 요청이 uid 로 찾으므로 인덱스(기본키는 post_id 가 앞이라 uid 검색에 못 씀, M26-21)
+create index if not exists post_likes_uid_idx on public.post_likes (uid);
 
 alter table public.posts enable row level security;
 alter table public.post_comments enable row level security;

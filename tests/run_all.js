@@ -26,6 +26,8 @@ const ALL = [
   ['props_b', 'props_b.js'],
   ['props_gift', 'props_gift.js'],
   ['props_tower', 'props_tower.js'],
+  ['golden', 'golden.js'],
+  ['region_switch', 'region_switch.js'],
   ['compare', 'compare.js'],
   ['core', 'core_ref.js'],
 ];

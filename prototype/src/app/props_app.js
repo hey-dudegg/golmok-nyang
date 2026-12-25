@@ -21,6 +21,13 @@ export class AppProps {
     setPropsSwitch(on); PROPS.force = on && force ? force : null;
     if (this.dong) this.goDong(this.dong, undefined, { nosave: true });
   }
+  // 지역 이동 시작에서 한 번에: 지역 단위 상태(지우는 중 목록·타이머, 선물 놓기 재시도, 선물 등장·퇴장 타이머)를 모두 끊는다.
+  // 안 끊으면 옛 지역의 콜백이 id 'gift0' 로 새 지역의 선물 상자를 지운다 (M26-22). goDong 이 장면을 다시 짓기 전에 부른다.
+  propsRegionReset() {
+    this._propsPend = []; if (this._propsTimer) { clearInterval(this._propsTimer); this._propsTimer = null; }
+    if (this._giftT) { clearTimeout(this._giftT); this._giftT = null; }
+    if (this.s && this.s.env) this.s.env.traverse((o) => { if (o.userData && o.userData.pop) { clearInterval(o.userData.pop); o.userData.pop = null; } }); // giftPop 의 setInterval
+  }
   // 오브젝트가 사라질 때(R-06 상자 만료 등): 위·안에 있는 고양이가 먼저 나온 뒤 지운다 (공중·바닥에 박히지 않게)
   propsRemove(id) {
     const pr = PROPS.layout.find((p) => p.id === id); if (pr) pr.gone = true; // 사라지는 중: 새 행동의 후보·진입에서 빠진다

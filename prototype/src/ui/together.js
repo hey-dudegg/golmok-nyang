@@ -22,9 +22,11 @@ export const Live = {
   value() { return this.fake != null ? this.fake : this.real(); },
   render() {
     const n = this.value(), el = $('#viewers'); if (!el) return;
-    const wait = capsConnecting(), off = wait || (!!Caps.room && Caps.room.live === false); // 연결이 안 된 동안(8-6): 사람 수 칸 숨김, 홍보 버튼 잠깐 못 누름. 어드민 가짜 값은 그대로
-    el.hidden = off && this.fake == null;
-    const pb = $('#promo'); if (pb) { pb.disabled = off; if (off) pb.title = wait ? CONNECTING_TEXT : '지금은 홍보를 보낼 수 없어요'; else pb.removeAttribute('title'); }
+    const wait = capsConnecting(), rm = Caps.room;
+    const noCount = wait || (!!rm && (rm.countOk === undefined ? rm.live === false : rm.countOk === false)); // 사람 수 값이 없는 동안(연결 전·3분 넘게 못 받음, 8-6): 칸 숨김. 방송 채널이 잠깐 끊긴 것과는 별개. 어드민 가짜 값은 그대로
+    const noPromo = wait || (!!rm && rm.live === false && Caps.mode !== 'supabase'); // 서버 모드의 홍보는 서버가 내보내므로 내 채널 상태와 무관. 모의 모드만 채널(BroadcastChannel)이 필요
+    el.hidden = noCount && this.fake == null;
+    const pb = $('#promo'); if (pb) { pb.disabled = noPromo; if (noPromo) pb.title = wait ? CONNECTING_TEXT : '지금은 홍보를 보낼 수 없어요'; else pb.removeAttribute('title'); }
     $('#viewersN').textContent = fmtCount(n);
     el.setAttribute('aria-label', `지금 보고 있는 사람 ${n.toLocaleString('ko-KR')}명`);
     el.title = `이 지역을 지금 보고 있는 사람 ${n.toLocaleString('ko-KR')}명`;

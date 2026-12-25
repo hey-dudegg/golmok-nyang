@@ -164,6 +164,7 @@ create table if not exists public.reports (
   uid uuid references auth.users on delete cascade,
   cleared boolean not null default false, created_at timestamptz not null default now(),
   primary key (kind, target, uid));
+create index if not exists reports_uid_idx on public.reports (uid);   -- 계정 삭제(cascade)·삭제 요청 uid 검색(M26-21)
 alter table public.reports enable row level security;
 revoke all on public.reports from anon, authenticated;
 grant select on public.reports to authenticated;

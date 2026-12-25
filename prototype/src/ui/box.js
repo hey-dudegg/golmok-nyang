@@ -2,10 +2,10 @@
 // 이름은 textContent 로만 넣는다(innerHTML 금지). 상태 판단은 state/box.js boxView.
 import { Caps } from '../adapters/caps.js';
 import { boxNameOk } from '../core/box.js';
-import { Box, boxView, boxErrText } from '../state/box.js';
+import { Box, BOX_TEXT, boxView, boxErrText } from '../state/box.js';
 import { $, h, toast } from './dom.js';
 
-const NAME_KEY = 'gn.box.name', NOTE_MS = 3000, PLACE_TIMEOUT_MS = 10000, TICK_MS = 60000;
+const NAME_KEY = 'gn.box.name', NOTE_MS = 3000, PLACE_TIMEOUT_MS = 20000, TICK_MS = 60000;
 const lsGet = () => { try { return localStorage.getItem(NAME_KEY) || ''; } catch (e) { return ''; } };
 const lsSet = (v) => { try { localStorage.setItem(NAME_KEY, v); } catch (e) {} };
 
@@ -61,15 +61,27 @@ export const BoxUi = {
     const name = this.input.value.trim();
     if (!boxNameOk(name)) return this.say('쓸 수 없는 이름이에요');
     this.pending = true; this.render();
-    let to; const timeout = new Promise((_, rej) => { to = setTimeout(() => { const e = new Error('network'); e.code = 'network'; rej(e); }, PLACE_TIMEOUT_MS); });
+    const region = Box.region;
+    let to; const timeout = new Promise((_, rej) => { to = setTimeout(() => { const e = new Error('timeout'); e.code = 'timeout'; rej(e); }, PLACE_TIMEOUT_MS); });
     try {
       await Promise.race([Box.place(name), timeout]);
       lsSet(name); this.editing = false; this.pending = false; this.say('상자를 놓았어요! 1시간 뒤에 사라져요');
     } catch (ex) {
+      if (ex && (ex.code === 'timeout' || ex.code === 'network')) return this.recheck(ex, region); // 놓였는지 모른다: 실패로 단정하지 않고 바로 다시 읽는다
       this.pending = false; this.say(boxErrText(ex));
       if (ex && ex.code === 'busy') { this.editing = false; Box.refresh(); }
       else if (ex && ex.code !== 'network') this.editing = ex.code === 'bad_name' || String(ex.code).startsWith('filter_');
     } finally { clearTimeout(to); this.render(); }
+  },
+  // 응답이 늦거나 끊겼을 때: 서버에서는 놓였을 수 있어 다시 읽어 실제 결과를 보여 준다 (M26-23)
+  async recheck(ex, region) {
+    this.say(BOX_TEXT.checking);
+    const ok = await Box.refresh(), box = Box.get();
+    this.pending = false;
+    if (ok && box && box.mine) { this.editing = false; this.say(BOX_TEXT.placed); }
+    else if (region !== Box.region) this.say(BOX_TEXT.unverified); // 확인 중 시/도를 옮겼다: 새 지역 결과로는 알 수 없다
+    else this.say(ok ? BOX_TEXT.notPlaced : (ex && ex.code === 'timeout' ? BOX_TEXT.timeout : boxErrText(ex)));
+    this.render();
   },
   async report() {
     const box = Box.get(); if (!box || this.reported.has(box.id)) return;

@@ -1,11 +1,11 @@
 -- check_07_misc.sql: [06] 캡쳐 저장소, [07] 탈퇴·정리
 -- 단독 실행: SQL Editor 에 이 파일 하나만 통째로 붙여 넣는다(공통 준비·결과 출력 포함, 다른 check 파일과 독립).
--- 전제: 01_base·02_members·03_board·06_storage·07_misc 를 실행한 뒤. gn_test 스키마·가짜 계정을 만들고 시험한 뒤 일부러 오류를 내 모두 되돌리므로 아무것도 남지 않는다.
+-- 전제: 01_base·02_members·03_board·07_misc(06_storage 는 있으면 함께) 를 실행한 뒤. gn_test 스키마·가짜 계정을 만들고 시험한 뒤 일부러 오류를 내 모두 되돌리므로 아무것도 남지 않는다.
 -- 결과: 마지막 표의 result 열이 전부 PASS 이면 통과. FAIL·"중단:" 줄은 그 줄(name)을 그대로 알려 준다.
 -- 공통 준비(헬퍼·가짜 계정·결과 출력)는 check_*.sql 이 같은 내용으로 갖는다. 고치면 모든 파일에 같이 고친다(D-108).
 -- [미확인] auth.users 에 가짜 행을 넣을 때 필수 열이 더 있으면 "가짜 계정" 부분만 고친다(실제 uid·주소는 쓰지 않는다).
 do $main$
-declare r text; c text;
+declare r text; c text; v_st boolean := to_regprocedure('public.post_attach(uuid)') is not null;
 begin
   begin
   create schema gn_test;
@@ -80,8 +80,12 @@ begin
   update public.app_config set value = '{"login":false,"board_write":false,"names_anon":true}' where key = 'features';
 
   -- ===== [06] 캡쳐 저장소 =====
+  -- 06 이 적용돼 있지 않으면(supabase/off/) 저장소 시험은 건너뛴다. 글 지우기·img 정리 시험은 항상 한다.
+  if v_st then
   perform gn_test.eq('06 버킷 captures: 공개·128KB', $$select b.public::text || '/' || b.file_size_limit::text from storage.buckets b where b.id = 'captures'$$, 'true/131072');
+  end if;
   update public.app_config set value = '{"login":false,"board_write":true,"names_anon":true}' where key = 'features';
+  if v_st then
   perform gn_test.as_user('mem1', false);
   perform gn_test.allowed('06 켬: 회원이 자기 글 그림 올리기', $$insert into storage.objects (bucket_id, name) select 'captures', 'p/' || id::text || '.webp' from public.posts where id = gn_test.post_of('mem1') limit 1$$);
   perform gn_test.denied('06 옛 형식 <uid>/<글id> 올리기 거부', $$insert into storage.objects (bucket_id, name) select 'captures', gn_test.uid('mem1')::text || '/' || id::text || '.jpg' from public.posts where id = gn_test.post_of('mem1') limit 1$$);
@@ -101,6 +105,7 @@ begin
   perform gn_test.as_user('adm1', false);
   perform gn_test.eq('06 어드민 그림 찾기 허용', $$select count(*)::text from storage.objects where bucket_id = 'captures' and name = 'p/' || gn_test.post_of('mem1')::text || '.webp'$$, '1');
   perform gn_test.back();
+  end if;
   -- 정리 문 재실행: 옛 형식 img 만 null, p/ 값은 유지
   update public.posts set img = gn_test.uid('mem1')::text || '/' || id::text || '.webp' where id = gn_test.post_of('mem1');
   update public.posts set img = null where img ~ '^[0-9a-f-]{36}/';
@@ -109,18 +114,24 @@ begin
   update public.posts set img = null where img ~ '^[0-9a-f-]{36}/';
   perform gn_test.eq('06 정리 문: p/ 값은 유지', $$select (img = 'p/' || id::text || '.webp')::text from public.posts where id = gn_test.post_of('mem1')$$, 'true');
   perform gn_test.as_user('mem1', false);
+  if v_st then
   perform gn_test.eq('06 주인 그림 찾기', $$select count(*)::text from storage.objects where bucket_id = 'captures' and name = 'p/' || gn_test.post_of('mem1')::text || '.webp'$$, '1');
   perform set_config('storage.allow_delete_query', 'true', true);
   perform gn_test.eq('06 주인 그림 지우기 허용(1건)', $$with d as (delete from storage.objects where bucket_id = 'captures' and name = 'p/' || gn_test.post_of('mem1')::text || '.webp' returning 1) select count(*)::text from d$$, '1');
+  end if;
   perform gn_test.allowed('06 둘째 글(그림 없음)', format($$insert into public.posts (uid, body) values (%L, 'second')$$, gn_test.uid('mem1')));
   perform gn_test.back();
+  if v_st then
   perform gn_test.as_user('anon1', true);
   perform gn_test.raises('06 익명 post_attach 거부', $$select public.post_attach(id) from public.posts limit 1$$, 'need_member');
   perform gn_test.back();
+  end if;
   update public.app_config set value = '{"login":false,"board_write":false,"names_anon":true}' where key = 'features';
   perform gn_test.as_user('mem1', false);
+  if v_st then
   perform gn_test.denied('06 잠금: 업로드 거부', $$insert into storage.objects (bucket_id, name) select 'captures', 'p/' || gn_test.post_noimg('mem1')::text || '.webp'$$);
   perform gn_test.raises('06 잠금: post_attach feature_off', $$select public.post_attach(gn_test.post_noimg('mem1'))$$, 'feature_off');
+  end if;
   perform gn_test.allowed('06 글 지우기(본인)', $$delete from public.posts where id = gn_test.post_of('mem1')$$);
   perform gn_test.back();
   perform gn_test.eq('06 글을 지우면 댓글·좋아요도 함께', 'select (select count(*) from public.post_comments)::text || (select count(*) from public.post_likes)::text', '00');

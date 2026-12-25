@@ -13,7 +13,11 @@ export const Board = {
       this.posts = Local.posts(); this.status = 'ready'; this.emit();
       // 로컬 모드: 다른 탭이 올린 글·좋아요·댓글이 새로고침 없이 보이게 저장소 변경을 듣는다
       if (!this.storageOn) { this.storageOn = true; addEventListener('storage', (e) => { if (!Caps.db && (e.key === 'golmok:posts' || e.key === null)) { this.posts = Local.posts(); this.emit(); } }); }
+      return;
     }
+    // 서버에 연결됐다. 접속 중에 이미 열려 있던 게시판은 기기 글을 보이고 있으니 서버 글로 다시 구독한다 (M26-23)
+    if (this.opened) { this.watch(false); this.posts = []; this.status = 'idle'; this.watch(true); }
+    this.emit(); // 입구 표시 등 서버 연결 뒤 상태를 화면에 알린다
   },
   // 게시판이 열려 있을 때만 읽는다: 열 때 즉시 1회 + 열려 있는 동안 60초마다(어댑터가 숨은 탭은 건너뜀), 닫으면 그만둔다
   // 열림 상태가 바뀔 때만 동작한다: 다시 그리기(renderBoard)가 매번 불러도 아무것도 하지 않아 emit→다시 그리기 반복이 없다 (M26-18)

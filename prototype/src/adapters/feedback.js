@@ -8,6 +8,7 @@ import { getCaptchaToken } from './turnstile.js';
 import { pickSupabaseConfig } from './supabase.js';
 
 const SLOW_MS = 3000;
+export const SEND_MS = 20000; // 중계 응답 제한. 서버의 Web3Forms 제한(10초)+캡차 확인(5초)보다 길다. 캡차 대기 시간은 따로(M26-23)
 // 저장값이 변조돼도(숫자·객체·문자열·null) 전송 경로가 죽지 않게: 배열이 아니면 빈 배열, 원소 타입 검증
 // 알려진 한계(클라이언트에서는 못 막음, M4 서버 한도에서 방어): 시계 되돌리기로 쿨다운 우회, 두 탭 동시 전송 틈
 const listOf = (k) => { const v = store.get(k, []); return Array.isArray(v) ? v : []; };
@@ -68,12 +69,19 @@ export const Feedback = {
   },
   async sendWeb3Forms(clean, opts = {}) {
     const token = await this.captchaToken(opts);
-    const r = await (opts.fetchImpl || fetch)(FEEDBACK_CONFIG.endpoint, {
-      method: 'POST', headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
-      body: JSON.stringify({ title: clean.title, from: clean.from, body: clean.body, honey: '', ...(token ? { token } : {}) }),
-    });
-    const j = await r.json().catch(() => ({}));
-    if (!r.ok || j.ok !== true) throw Object.assign(new Error('전송 실패'), { code: j.code === 'captcha' || j.code === 'captcha_unavailable' ? 'captcha' : undefined });
+    const ctl = typeof AbortController === 'function' ? new AbortController() : null;
+    const timer = setTimeout(() => ctl && ctl.abort(), opts.sendMs || SEND_MS);
+    let r, j;
+    try {
+      r = await (opts.fetchImpl || fetch)(FEEDBACK_CONFIG.endpoint, {
+        method: 'POST', headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+        body: JSON.stringify({ title: clean.title, from: clean.from, body: clean.body, honey: '', ...(token ? { token } : {}) }), ...(ctl ? { signal: ctl.signal } : {}),
+      });
+      j = await r.json().catch(() => ({}));
+    } catch (e) { // 시간 초과: 이미 전송됐을 수 있어 실패로 단정하지 않는다
+      throw Object.assign(new Error('전송 응답 없음'), { code: ctl && ctl.signal.aborted ? 'timeout' : undefined });
+    } finally { clearTimeout(timer); }
+    if (!r.ok || j.ok !== true) throw Object.assign(new Error('전송 실패'), { code: j.code === 'captcha' || j.code === 'captcha_unavailable' ? 'captcha' : j.code === 'timeout' ? 'timeout' : undefined });
     return { ok: true, id: null };
   },
 };

@@ -144,14 +144,15 @@ class App {
   }
   // ── 동네 이동 ──
   goDong(d, focusCatId, opts) {
-    this.dong = d; if (!(opts && opts.nosave)) store.set('region', d.c); if (Live.app) { Live.setRegion(d.c); BoxUi.setRegion(d.c); }
+    this.propsRegionReset(); // 옛 지역의 오브젝트 제거·선물 타이머를 먼저 끊는다 (M26-22)
+    this.dong = d; if (!(opts && opts.nosave)) store.set('region', d.c); if (Live.app) { try { Live.setRegion(d.c); } catch (e) { logErr('js_error', 'goDong Live: ' + (e && e.message)); } try { BoxUi.setRegion(d.c); } catch (e) { logErr('js_error', 'goDong BoxUi: ' + (e && e.message)); } } // 하나가 던져도 장면은 새 지역으로 바뀐다
     try { history.replaceState(null, '', '#' + d.c); } catch (e) {}
     $('#pUp').textContent = d.level === 'sido' ? '대한민국' : d.sido + (d.level === 'sgg' ? '' : ' ' + sggShort(d.sgg));
     $('#pDong').textContent = d.level === 'sido' ? d.sido : d.n; $('#pCode').textContent = ({ sido: '시/도 ', sgg: '시/군/구 ' }[d.level] || '행정동 ') + d.c;
     this.theme = themeFor(d);
     this.resetVisit();
     this.lmSel = this.landmarkSel(d);
-    this.s.build(this.theme, d, 'scene:' + d.c, this.lmSel); this.showLandmark();
+    this.s.build(this.theme, d, 'scene:' + d.c, this.lmSel, this.clockMs()); this.showLandmark();
     this.updateClock();
     for (const v of this.views) { this.s.scene.remove(v.root); v.dispose(); }
     this.views = []; this.agents.length = 0; this.bubbles.forEach((b) => b.el.remove()); this.bubbles = [];
@@ -161,7 +162,7 @@ class App {
       c.geo = { lat: d.lat, lng: d.lng };
       const v = new CatView(c.g, this.shells);
       this.s.scene.add(v.root);
-      const a = new CatAgent(c, v, this.world, makeRng(c.id + ':' + Date.now()));
+      const a = new CatAgent(c, v, this.world, makeRng(c.id + ':r0'));
       a.enterClock(nowMs); // 세계 시계 (D-19): 지금 시각의 행동·자리에서 이어 시작
       this.views.push(v); this.agents.push(a);
       a.update(0.016);
@@ -266,7 +267,7 @@ class App {
     const cam = this.s.camera;
     if (Math.abs(this.vox) > 0.5 || Math.abs(this.voy) > 0.5) cam.setViewOffset(innerWidth, innerHeight, this.vox, this.voy, innerWidth, innerHeight);
     else if (cam.view && cam.view.enabled) cam.clearViewOffset();
-    this.s.tickWeather(dt, Date.now());
+    this.s.tickWeather(dt, this.clockMs()); // 번개 시각표도 세계 시각(날씨 유효 시각은 Wx.at 이 이미 clockMs 를 쓴다)
     this.s.renderer.render(this.s.scene, cam);
     if (this.updateFindCat) this.updateFindCat();
     // 말풍선
@@ -299,6 +300,6 @@ Recipes.notify = (msg) => toast(msg);
 // 전역 오류 → 로그(L-3). 이 경로가 다시 던져도 앱은 멈추지 않는다. 메시지·파일명은 logger가 마스킹, 글·id는 싣지 않는다
 const logErr = installErrLog();
 const app = new App();
-if (isTestHost(location.hostname)) { window.__app = app; if (new URLSearchParams(location.search).has('admin')) { window.__trips = Trips; window.__TRIP = TRIP; window.__inter = { Names, NAME_RULE, dongPopulation, resolveRule, ruleReaction, REACT_META, THOUGHTS, EMO_POL, TOUCH_TYPES, touchType, petPolarityWeights, makeGenome, makeRng, REACTIONS, makePersonality }; window.__recipe = { validateRecipe, parseRecipeText, Recipes, RecipeStore, recipePrompt, RV, RLIM, RECIPE_SAMPLES, ACTIONS, Clock, STEP }; window.__pose = { CatView, makeGenome, makeRng, POSES, poseTarget, catDims, buildRig, applyPose, GROUND_SINK }; window.__lm = { LandmarkData, landmarkFor, landmarkLabel, VIEW_MODES }; } // 시험용 노출은 ?admin일 때만
+if (isTestHost(location.hostname)) { window.__app = app; window.__live = Live; if (new URLSearchParams(location.search).has('admin')) { window.__trips = Trips; window.__TRIP = TRIP; window.__inter = { Names, NAME_RULE, dongPopulation, resolveRule, ruleReaction, REACT_META, THOUGHTS, EMO_POL, TOUCH_TYPES, touchType, petPolarityWeights, makeGenome, makeRng, REACTIONS, makePersonality }; window.__recipe = { validateRecipe, parseRecipeText, Recipes, RecipeStore, recipePrompt, RV, RLIM, RECIPE_SAMPLES, ACTIONS, Clock, STEP }; window.__pose = { CatView, makeGenome, makeRng, POSES, poseTarget, catDims, buildRig, applyPose, GROUND_SINK }; window.__lm = { LandmarkData, landmarkFor, landmarkLabel, VIEW_MODES }; } // 시험용 노출은 ?admin일 때만
 window.__advance = (n) => { TEST.still = (app.frames || 0) + n; window.__still = false; app.last = performance.now(); requestAnimationFrame((t) => app.frame(t)); }; }
 app.start();

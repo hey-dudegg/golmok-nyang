@@ -84,7 +84,7 @@ export function openFeedback(app, opts = {}) {
       Feedback.recordSent(v.clean, Date.now());
       setBusy(false); finish();
     } catch (err) {
-      setBusy(false); setFace('fail'); say(err && err.code === 'captcha' ? FB_TEXT.captcha : FB_TEXT.fail, 'err'); // 입력한 글은 그대로 남긴다
+      setBusy(false); setFace('fail'); say(err && err.code === 'captcha' ? FB_TEXT.captcha : err && err.code === 'timeout' ? FB_TEXT.timeout : FB_TEXT.fail, 'err'); // 입력한 글은 그대로 남긴다
     }
   });
 

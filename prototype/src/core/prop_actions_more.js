@@ -26,8 +26,8 @@ export const crateExit = (a, r, pAdd = 0) => { const p = HOP.bolt ?? clamp(0.08 
 export const WALL_TAIL = { tb: -0.9, tc: 0.08, tcs: 0, ts: 0 };
 const POT_TAIL = { tb: 0.6, tc: 0.1 }; // 화분 테두리에 걸친 꼬리
 const CHAIR_TAIL = { tb: -0.3, tc: 0.08, tcs: 0, ts: 0 }; // 의자: 좌판 가장자리 위로 살짝 (바닥 안전망이 좌판 아래 꼬리를 몸 들림으로 보정하므로 WALL_TAIL(-0.9)보다 약하게)
-const wallLook = (a, t) => { if (Math.floor(t / 8) !== a._lk) { a._lk = Math.floor(t / 8); a.lookRandom(); } if (a.r() < 0.004) a.slowBlink(); };
-const wallLie = (a, t) => { if (a.r() < 0.003) a.slowBlink(); };
+const wallLook = (a, t) => { if (Math.floor(t / 8) !== a._lk) { a._lk = Math.floor(t / 8); a.lookRandom(); } if (a.rt(0.004, 'sb')) a.slowBlink(); };
+const wallLie = (a, t) => { if (a.rt(0.003, 'sb')) a.slowBlink(); };
 
 // 담 위 걷기 (M25-4a, 설계 2장): 담 위 두 지점(top0·top1)을 한 쌍으로 잡고 담 중심선을 따라 끝에서 끝까지 걷는다
 const END_GAP = 0.28;

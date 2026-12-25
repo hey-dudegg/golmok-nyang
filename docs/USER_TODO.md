@@ -90,6 +90,7 @@
 
 ## 12. 운영 공개 (D-137: DB 먼저, 화면 나중. 자세한 순서는 docs/design/운영_병합_PR_초안.md)
 ### 12-1. DB PR (10번 운영 캡차, 11-1번이 끝난 뒤)
+- **지금 있는 `db-first`(66f28ba)는 옛 버전이라 병합하지 않습니다.** 팀장이 새로 올렸다고 말씀드린 뒤에 진행합니다(D-141).
 - [ ] 팀장이 올린 `db-first` 브랜치로 GitHub에서 PR(`db-first` → `main`)을 만들고 병합합니다.
 - [ ] Actions sql-apply의 **production 승인**(Review deployments → Approve)을 누르고, Summary에 "적용" 줄이 12개인지 봅니다.
 - [ ] Actions → sql-apply → Run workflow: 대상 `production`, **run_check 체크**로 1회 실행하고 승인합니다. 성공해야 합니다.

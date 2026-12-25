@@ -15,7 +15,7 @@ grant execute on function public.member_leave() to authenticated;
 -- 하루 1회 정리(D-09). 호출 주체: 어드민 또는 데이터베이스 관리 역할(스케줄러). 일반 방문자는 거부.
 create or replace function public.daily_cleanup() returns jsonb
 language plpgsql security definer set search_path = '' as $$
-declare n_users int := 0; n_posts int := 0; n_names int := 0; n_reports int := 0; n_orphans int := 0; n_box int := 0; n_anon int := 0; n_vlog int := 0;
+declare n_users int := 0; n_posts int := 0; n_names int := 0; n_reports int := 0; n_orphans int := 0; n_box int := 0; n_anon int := 0; n_vlog int := 0; n_seen int := 0;
 begin
   -- session_user 는 set role 뒤에도 바뀌지 않으므로(관리 세션이 authenticated 로 바꿔 불러도 통과), 바꾼 역할(role 설정)도 본다.
   -- security definer 안에서 current_user 는 소유자라 쓸 수 없다. role 설정은 API(anon·authenticated)면 그 이름, 스케줄러면 'none'.
@@ -75,10 +75,14 @@ begin
     execute $q$delete from public.box_log where created_at < now() - interval '2 days'$q$;
     get diagnostics n_box = row_count;
   end if;
+  if to_regclass('public.seen_now') is not null then   -- 사람 수 집계 행(13_seen) 1시간 지난 행. 화면은 150초 안의 행만 센다
+    execute $q$delete from public.seen_now where at < now() - interval '1 hour'$q$;
+    get diagnostics n_seen = row_count;
+  end if;
   if to_regprocedure('public.rotate_logs()') is not null then   -- 로그 일별 교체·30일 초과 삭제(11_log, 설계 로그_설계 6장). 내부에서 실패를 삼키므로 정리를 막지 않는다
     perform public.rotate_logs();
   end if;
-  return jsonb_build_object('users', n_users, 'posts', n_posts, 'names', n_names, 'reports', n_reports, 'box', n_box, 'anon', n_anon, 'vote_log', n_vlog);
+  return jsonb_build_object('users', n_users, 'posts', n_posts, 'names', n_names, 'reports', n_reports, 'box', n_box, 'anon', n_anon, 'vote_log', n_vlog, 'seen', n_seen);
 end $$;
 revoke all on function public.daily_cleanup() from public, anon;
 grant execute on function public.daily_cleanup() to authenticated;   -- 안에서 어드민·관리 역할만 통과
