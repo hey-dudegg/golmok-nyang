@@ -4,14 +4,14 @@
 > 공개 저장소이므로 PR 본문에 취약점 상세·비밀값을 쓰지 않습니다.
 
 ## 1단계: DB PR (브랜치 db-first -> main)
-**포함(31개):** `supabase/sql/**`, `supabase/tests/**`, `scripts/ci/run-checks.sh`, `.github/workflows/sql-apply.yml`, `keepalive.yml`. 화면·tests/·docs는 넣지 않습니다.
+**포함(35개):** `supabase/sql/**`, `supabase/off/**`(적용 안 됨), `supabase/tests/**`, `scripts/ci/run-checks.sh`, `.github/workflows/sql-apply.yml`, `keepalive.yml`. 화면·tests/·docs는 넣지 않습니다.
 **영향:** Cloudflare가 main을 다시 배포해도 `prototype/`이 같아 운영 화면은 그대로입니다. main의 `test.yml`은 화면 시험만 보므로 영향 없습니다.
 
 만들기 전 조건
 - [x] 테스트 DB에서 `sql-apply`(check 포함) 성공
 - [ ] 운영 Supabase Captcha protection 켜기 (USER_TODO 10번)
 - [x] GitHub `production` 환경: Required reviewers, Secret 입력 (USER_TODO 5번)
-- [x] c44b11e의 `sql-apply`(test) 성공 확인 (2026-12-23)
+- [x] 14515e8의 `sql-apply`(test) 성공 확인, db-first의 SQL이 이와 같음 (2026-12-25)
 
 **제목:** 운영 DB 준비: SQL 자동 적용과 DB 정지 방지
 **본문:** 서버 표·함수(익명 이름, 투표, 신고, 상자, 로그, 90일 익명 기록 정리, 접속 사람 수 seen_now·seen_ping)를 운영 DB에 적용하는 SQL과 자동화만 담았습니다. 사진 저장소(06)는 이번 공개에서 빼 `supabase/off/`로 옮겼고, 투표·게시물 uid 인덱스와 투표 삭제 시 집계 재계산 트리거를 더했습니다. 클라이언트 Presence 쓰기 정책은 없앴습니다. 화면은 바뀌지 않습니다. 병합 후 production 승인으로 SQL이 적용됩니다. 화면은 별도 PR로 올립니다.
