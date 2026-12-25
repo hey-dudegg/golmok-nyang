@@ -1,6 +1,6 @@
 // 지역 이동 정리 시험 (M26-22): 옛 지역의 선물 상자 제거 타이머·콜백이 새 지역의 선물 상자를 지우지 않는다. 서버 필요.
 // 사용: BASE_URL=http://127.0.0.1:<포트>/prototype/ node tests/region_switch.js
-const { launch, open, run } = require('./lib/common');
+const { launch, open, run, waitGift: waitPlaced } = require('./lib/common');
 run('region_switch (지역 이동 정리·goDong 격리)', async () => {
   const b = await launch(), errs = [], out = []; const ok = (n, c, d = '') => out.push([n, !!c, d]);
   const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -8,7 +8,7 @@ run('region_switch (지역 이동 정리·goDong 격리)', async () => {
     const p = await open(b, '?admin&props=1&still=2&pr=0.3&shells=2&hour=13#11', { width: 390, height: 800, errs, settle: 1500 });
     const put = (code, id) => p.evaluate(([code, id]) => { const X = window.__props, n = X.Box.now(); X.Box.set({ code, id, placed: n - 1000, until: n + 3600000, seed: 7, name: null, mine: false }, 'recv'); }, [code, id]);
     const gift = () => p.evaluate(() => { const app = window.__app, X = window.__props, q = X.PROPS.layout.find((o) => o.id === 'gift0' && !o.gone); return { code: app.dong.c, has: !!q, boxId: q && q.boxId, obs: app.s.obstacles.some((o) => o.id === 'gift0'), grp: !!app.s.env.children.find((c) => c.userData.propId === 'gift0'), pend: (app._propsPend || []).length, timer: !!app._propsTimer, giftT: !!app._giftT }; });
-    const waitGift = async () => { for (let i = 0; i < 30; i++) { const g = await gift(); if (g.has && g.grp) return g; await sleep(250); } return await gift(); };
+    const waitGift = async () => { await waitPlaced(p); return await gift(); }; // 조건 대기(M26-29, lib/common). 시간 초과면 아래 '등장' 항목이 마지막 상태(has·grp·giftT)를 출력한다
     await put('11', 'old1'); const g0 = await waitGift(); ok('0 서울 선물 상자 등장', g0.has && g0.grp && g0.obs, JSON.stringify(g0));
     // 지우는 중에 지역을 옮긴다. goDong 을 한 번만 감싸, 직전에 상자를 바꿔 옛 제거 타이머·놓기 재시도 타이머를 둘 다 켜고 goDong 이 그 둘을 끊었는지 본다.
     // 새 상자를 놓은 뒤의 _giftT 는 보지 않는다: 새 지역 고양이가 상자 자리에 서 있으면 새 지역이 정상으로 켜는 재시도(최대 4초)다.
