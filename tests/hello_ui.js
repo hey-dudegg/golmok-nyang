@@ -22,14 +22,16 @@ run('hello_ui', async () => {
   const b = await launch(), errs = [];
   const go = (o, size = { width: 360, height: 640 }) => open(b, '?still=2&pr=0.3&shells=2#11', { ...size, errs, settle: 1500, before: before({ now: AT, ...o }) });
   const hello = (p) => p.evaluate(() => { const e = document.querySelector('#hello'); return { kind: e.className, text: e.querySelector('[role=status]').textContent, btns: [...e.querySelectorAll('button')].map((x) => x.textContent || x.getAttribute('aria-label')).join() }; });
-  // #hello 가 다른 것과 겹치는 목록. 토스트와 홍보 띠는 띄워 놓고 잰다
+  // #hello 가 다른 것과 겹치는 목록. 토스트와 홍보 안내 줄(버튼 포함)은 띄워 놓고 잰다
   const hits = (p) => p.evaluate(async () => {
     const { toast } = await import('./src/ui/dom.js'); document.querySelectorAll('.toast').forEach((e) => e.remove()); toast('링크를 복사했어요');
-    const promo = document.createElement('button'); promo.id = 'promoBanner'; promo.innerHTML = '<img alt=""><div><div class="t1">구경 오세요</div><div class="t2">서울특별시 골목냥이 기다려요</div></div>'; document.body.append(promo);
-    await new Promise((r) => setTimeout(r, 500));
+    const { notify } = await import('./src/ui/notice.js');
+    notify({ text: '골목냥 구경 오세요! · 서울특별시', kind: 'news', action: { label: '가 보기', run() {} } });
+    await new Promise((r) => setTimeout(r, 1800)); // 안내 줄 간격 1.2초 뒤에 둘째 줄이 나온다
     const R = (s) => { const e = document.querySelector(s); return e ? e.getBoundingClientRect() : null; }, a = R('#hello'), out = {};
-    const hit = ['#plate', '#tools', '.toast', '#promoBanner', '.pv-banner', '#findCat', '#boxBar', '#roster', '#capture', '#promo', '#share'].filter((s) => { const r = R(s); if (!r || !r.width) return false; out[s] = [Math.round(r.top), Math.round(r.bottom)]; return a.left < r.right && r.left < a.right && a.top < r.bottom && r.top < a.bottom; });
-    promo.remove(); return { hit, hello: [Math.round(a.left), Math.round(a.top), Math.round(a.right), Math.round(a.bottom)], out };
+    const hit = ['#plate', '#tools', '.toast', '.toast ~ .toast', '.pv-banner', '#findCat', '#roster', '#capture', '#promo', '#share'].filter((s) => { const r = R(s); if (!r || !r.width) return false; out[s] = [Math.round(r.top), Math.round(r.bottom)]; return a.left < r.right && r.left < a.right && a.top < r.bottom && r.top < a.bottom; });
+    if (document.querySelectorAll('#notices .toast').length < 2) hit.push('안내 줄 2개가 안 나옴');
+    return { hit, hello: [Math.round(a.left), Math.round(a.top), Math.round(a.right), Math.round(a.bottom)], out };
   });
   // 좁은 화면 배치: 좌우 16px, 띠(없으면 버튼 줄) 바로 위 8~12px, 고양이 몸과 겹치지 않음
   const layout = async (p, name, under) => {
@@ -45,7 +47,7 @@ run('hello_ui', async () => {
     ok(name + ': 바로 위 8~12px', g.gap >= 8 && g.gap <= 12, g);
     ok(name + ': 고양이를 가리지 않음', !g.hitCat && g.cat[3] > 0 && g.cat[1] < 640, g);
   };
-  const BUTTONS = ['#capture', '#promo', '#share', '#roster', '#findCat', '#boxBar'];
+  const BUTTONS = ['#capture', '#promo', '#share', '#roster', '#findCat'];
   const petOnce = async (p) => { await p.evaluate(() => { const a = window.__app; if (a.selected !== a.mascot) a.select(a.mascot, false); a.interact({ kind: 'pet', part: 'head' }); }); await p.waitForFunction(() => !window.__app.busy && !!document.querySelector('#card .thought'), { timeout: 15000 }); await wait(200); };
   const ask = (p) => p.evaluate(() => (document.querySelector('#card .nameask') || {}).textContent || null);
   try {
@@ -59,13 +61,19 @@ run('hello_ui', async () => {
     await p.screenshot({ path: path.join(OUT, 'hello_first.png') });
     await p.evaluate(() => window.__app.select(window.__app.mascot, false)); ok('이름표를 열면 숨음', !(await hello(p)).text);
     await p.evaluate(() => window.__app.select(null)); ok('고르기만 하고 닫으면 다시 뜸', (await hello(p)).kind === 'pet');
-    const box = () => p.evaluate(() => { const i = document.querySelector('#boxName'); i.blur(); i.focus(); const o = { vis: getComputedStyle(document.querySelector('#boxBar')).visibility, value: i.value, focus: document.activeElement === i }; i.blur(); return o; });
-    await p.evaluate(() => { document.querySelector('#boxBtn').click(); document.querySelector('#boxName').value = '콩이'; });
-    await p.evaluate(() => window.__app.select(window.__app.mascot, false));
-    let bx = await box(); ok('이름표가 열리면 상자 버튼이 숨고 초점이 안 간다', bx.vis === 'hidden' && !bx.focus, bx);
+    // 상자 줄은 이름판 안(M26-32): 이름표를 열어도 자리가 그대로이고 눌린다. 이름 입력은 시트
+    const row = () => p.evaluate(() => { const e = document.querySelector('#plate #boxRow'), b = document.querySelector('#boxBtn'), r = e.getBoundingClientRect(), q = b.getBoundingClientRect();
+      return { at: [r.left, r.top, r.width, r.height].map(Math.round), h: q.height, top: document.elementFromPoint(q.x + q.width / 2, q.y + q.height / 2)?.closest('#boxBtn') === b }; });
+    const r0 = await row();
+    await p.evaluate(() => window.__app.select(window.__app.mascot, false)); await wait(300);
+    const r1 = await row(); ok('이름표를 열어도 상자 줄 자리가 그대로이고 눌린다', String(r1.at) === String(r0.at) && r1.top && r1.h >= 40, { r0, r1 });
+    await p.click('#boxBtn');
+    ok('누르면 이름 입력 시트, 초점은 입력칸', await p.evaluate(() => !!document.querySelector('.scrim .boxsheet #boxName') && document.activeElement.id === 'boxName'));
+    await p.click('#boxCancel');
+    ok('취소하면 시트가 닫히고 다시 누를 수 있다', await p.evaluate(() => !document.querySelector('.scrim') && !document.querySelector('#boxBtn').disabled));
+    await p.click('#boxBtn'); await p.keyboard.press('Escape');
+    ok('Esc 로 닫아도 취소', await p.evaluate(() => !document.querySelector('.scrim') && document.querySelector('#boxRow').dataset.phase === 'empty'));
     await p.evaluate(() => window.__app.select(null));
-    bx = await box(); ok('닫으면 상자 버튼이 보이고 입력하던 이름이 남는다', bx.vis === 'visible' && bx.focus && bx.value === '콩이', bx);
-    await p.evaluate(() => document.querySelector('#boxCancel').click());
     await petOnce(p);
     ok('첫 교감 뒤 이름 권유', (await ask(p)) === '이름을 지어 줄까요?');
     const covered = await p.evaluate(() => { document.querySelectorAll('.toast').forEach((e) => e.remove()); const e = document.querySelector('#card .nameask'), r = e.getBoundingClientRect();
@@ -160,17 +168,47 @@ run('hello_ui', async () => {
       if (w === 390) { await p.evaluate(async () => { localStorage.removeItem('golmok:privacy_seen'); (await import('./src/ui/privacy.js')).showPrivacyBanner(window.__app); }); }
     }
     await p.close();
-    // 넓은 화면(M26-29): 이름표가 열려도 상자 버튼·입력은 이름표를 덮지 않고 왼쪽으로 비켜 남는다
+    // 넓은 화면: 상자 줄은 이름판에 있어 이름표와 겹치지 않고, 첫 안내는 이름판을 비킨다
     for (const width of [1100, 721]) {
-      p = await go({}, { width, height: 800 });
-      await p.evaluate(() => { document.querySelector('#boxBtn').click(); document.querySelector('#boxName').value = '콩이'; document.querySelector('#boxName').focus(); window.__app.select(window.__app.mascot, false); });
-      await wait(500);
-      const g2 = await p.evaluate(() => { const bar = document.querySelector('#boxBar'), c = document.querySelector('#card').getBoundingClientRect(), r = bar.getBoundingClientRect(), i = document.querySelector('#boxName'), rr = (q) => [q.left, q.top, q.right, q.bottom].map(Math.round);
-        return { card: rr(c), bar: rr(r), over: r.left < c.right && c.left < r.right && r.top < c.bottom && c.top < r.bottom, vis: getComputedStyle(bar).visibility, value: i.value, focus: document.activeElement === i }; });
-      ok(`넓은 화면 ${width}: 상자 버튼이 이름표를 덮지 않고 화면 안에 남음`, g2.card[2] > g2.card[0] && !g2.over && g2.vis === 'visible' && g2.bar[0] >= 0 && g2.bar[2] > g2.bar[0], g2);
-      ok(`넓은 화면 ${width}: 입력하던 상자 이름·초점 유지`, g2.value === '콩이' && g2.focus, g2);
+      p = await go({ ago: 7 * H, names: [nameRow('a', '치즈', 'local', 3)] }, { width, height: 800 }); // PC 의 안내는 다시 온 한 줄뿐이다
+      const shown = () => p.waitForFunction(() => document.querySelector('#hello').offsetHeight > 0, { timeout: 30000 });
+      await shown(); const g3 = await hits(p); ok(`넓은 화면 ${width}: 이름판·안내 줄·첫 안내 겹침 없음`, !g3.hit.length, g3);
+      await p.evaluate(() => window.__app.select(window.__app.mascot, false)); await wait(500);
+      const g2 = await p.evaluate(() => { const c = document.querySelector('#card').getBoundingClientRect(), r = document.querySelector('#plate').getBoundingClientRect(), rr = (q) => [q.left, q.top, q.right, q.bottom].map(Math.round);
+        return { card: rr(c), plate: rr(r), over: r.left < c.right && c.left < r.right && r.top < c.bottom && c.top < r.bottom }; });
+      ok(`넓은 화면 ${width}: 이름판(상자 줄)이 이름표와 겹치지 않음`, g2.card[2] > g2.card[0] && !g2.over && g2.plate[0] >= 0, g2);
       await p.close();
     }
+
+    // 놓기·신고·연결 끊김(360폭, 모의 모드): 이름판 안 한 줄, 긴 이름은 말줄임하고 [신고]는 보인다
+    p = await go({});
+    const line = () => p.evaluate(() => { const q = (s) => document.querySelector(s), R = (s) => q(s).getBoundingClientRect(), rep = R('#boxRep'), plate = R('#plate'), l = q('#boxBtn .bx-name'), of = R('#boxBtn .bx-of');
+      const hit = rep.width && document.elementFromPoint(rep.x + rep.width / 2, rep.y + rep.height / 2) === q('#boxRep');
+      return { phase: q('#boxRow').dataset.phase, text: q('#boxBtn').textContent, disabled: q('#boxBtn').disabled, rep: !q('#boxRep').hidden && !!hit, repH: rep.height, cut: l.scrollWidth > l.clientWidth, ofW: of.width > 20 && of.right <= R('#boxBtn .bx-remain').left + 0.5,
+        plateR: Math.round(plate.right), plateB: Math.round(plate.bottom), toolsL: Math.round(R('#tools').left), inside: R('#boxRow').right <= plate.right + 0.5, remainW: R('#boxBtn .bx-remain').right <= R('#boxRow').right + 0.5 }; });
+    const empty = await line();
+    ok('360: 빈 상자 버튼, 이름판이 도구 줄을 덮지 않음', empty.phase === 'empty' && empty.text === '상자 놓아 주기' && !empty.disabled && !empty.rep && empty.plateR <= empty.toolsL, empty);
+    await p.click('#boxBtn'); await p.type('#boxName', '콩이'); await p.click('#boxGo');
+    await p.waitForFunction(() => document.querySelector('#boxRow').dataset.phase === 'mine', { timeout: 10000 });
+    const own = await line();
+    ok('놓기: 시트 닫힘, 내 상자 한 줄(신고 없음)', /^콩이님?의 상자 · .*남음$/.test(own.text) && !own.rep && await p.evaluate(() => !document.querySelector('.scrim')), own);
+    await p.evaluate(async () => { const { Box } = await import('./src/state/box.js'); const t = Box.now(); Box.set({ code: Box.region, id: 'x1', placed: t, until: t + 42 * 60000, seed: 1, name: '아주아주긴이름의이웃', mine: false }, 'recv'); });
+    await wait(1800);
+    const other = await line();
+    ok('긴 이름: 이름만 말줄임, 의 상자·남은 시간·[신고] 보임, 40px', other.phase === 'other' && other.cut && other.rep && other.repH >= 40 && other.inside && other.remainW && other.ofW && other.plateR <= other.toolsL, other);
+    const g4 = await p.evaluate(() => { const R = (e) => e.getBoundingClientRect(), meet = (a, b) => a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom;
+      const all = ['#plate', '#tools', '#hello'].map((s) => document.querySelector(s)).filter((e) => R(e).height).map((e) => [e.id, R(e)]).concat([...document.querySelectorAll('#notices .toast')].map((e, i) => ['toast' + i, R(e)]));
+      return { n: document.querySelectorAll('#notices .toast').length, hit: all.flatMap(([a, r], i) => all.slice(i + 1).filter(([, q]) => meet(r, q)).map(([b]) => a + '/' + b)) }; });
+    ok('360 상자 있음: 이름판·도구 줄·안내 줄·첫 안내 겹침 없음', g4.n >= 2 && !g4.hit.length, g4);
+    ok('안내 줄은 커진 이름판 아래', await p.evaluate(() => document.querySelector('#notices').getBoundingClientRect().top >= document.querySelector('#plate').getBoundingClientRect().bottom + 7));
+    await p.screenshot({ path: path.join(OUT, 'hello_box.png') });
+    await p.evaluate(() => { window.confirm = () => true; }); await p.click('#boxRep'); await wait(500);
+    const rep = await line(); ok('신고: 버튼 사라지고 상자 줄은 남음', !rep.rep && /상자 · /.test(rep.text), rep);
+    await p.evaluate(async () => { const { Box } = await import('./src/state/box.js'); Box.set({ ...Box.box, name: null }, 'recv'); });
+    ok('숨김 이름은 이웃', /^이웃님?의 상자/.test((await line()).text), await line());
+    await p.evaluate(async () => { const { Box } = await import('./src/state/box.js'); Box.live = () => false; Box.set(null, 'sync'); });
+    const off = await line(); ok('연결 끊김: 누를 수 없는 버튼', off.phase === 'offline' && off.text === '상자 놓아 주기' && off.disabled && !off.rep, off);
+    await p.close();
     ok('콘솔 오류 0', !errs.length, errs);
   } finally { await b.close(); }
   console.log(`hello_ui ${rows.filter(Boolean).length}/${rows.length}`);

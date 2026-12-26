@@ -23,7 +23,7 @@ export class AppInteract {
       if (this.away) return toast('고양이가 인근 지역에 놀러 가서 지금은 만날 수 없어요');
       if (a && a.guest) return toast('손님 고양이는 구경만 할 수 있어요');
       if (!a || this.busy) return;
-      this.busy = true; renderCard(this);
+      this.busy = true; this.busyCat = a; renderCard(this); // busyCat: 상자 호기심에서 이 고양이만 뺀다 (M26-33)
       a.lookAtYou = 1; a.earTwitch(0); a.earTwitch(1);
       if (act.kind === 'pet') this.showHand(a, act.part);
       if (act.kind === 'churu') this.showChuru();
@@ -31,7 +31,7 @@ export class AppInteract {
       const t0 = performance.now();
       const res = await askCat(a, act);
       const wait = 700 - (performance.now() - t0); if (wait > 0) await new Promise((r) => setTimeout(r, wait));
-      this.busy = false;
+      this.busy = false; this.busyCat = null;
       if (!this.agents.includes(a)) { renderCard(this); return; }
       a.react(res.reaction);
       Clock.markTouch(a.cat); if (res.reaction === 'eat_churu') Clock.markFed(a.cat); // 표시용 상태에만 반영 (일정은 모두에게 같게 유지)

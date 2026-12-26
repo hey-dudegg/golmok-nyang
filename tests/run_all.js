@@ -22,6 +22,8 @@ const ALL = [
   ['namesui', 'names_ui.js'],
   ['share', 'share_ui.js'],
   ['hello', 'hello_ui.js'],
+  ['notice', 'notice_ui.js'],
+  ['item', 'item_ui.js'],
   ['findcat', 'find_cat.js'],
   ['backdrop', 'backdrop.js'],
   ['props', 'props.js'],

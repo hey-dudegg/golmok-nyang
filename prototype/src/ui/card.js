@@ -7,6 +7,7 @@ import { gateNeedsMember } from '../state/gate.js';
 import { Bonds } from '../state/members.js';
 import { $, ICON, h } from './dom.js';
 import { Hello } from './hello.js';
+import { itemButton } from './item_btn.js';
 import { namesPanel, renderRanking } from './names_panel.js';
 
 // ── 고양이 이름표 ──
@@ -42,7 +43,7 @@ export function renderCard(app) {
   const sayBtn = h('button', { class: 'btn', type: 'submit', text: '말하기', disabled: app.busy });
   const sayForm = h('form', { class: 'say', onsubmit: (e) => { e.preventDefault(); const v = input.value.trim(); if (!v) return; input.value = ''; app.interact({ kind: 'word', text: v, word: interpret(v) }); } }, input, sayBtn);
   const quick = h('div', { class: 'row' }, ...QUICK_WORDS.map((w) => h('button', { class: 'btn ghost', type: 'button', text: w, disabled: app.busy, onclick: () => app.interact({ kind: 'word', text: w, word: interpret(w) }) })));
-  const acts = h('div', { class: 'acts' }, h('div', { class: 'row' }, churu), petRow, sayForm, quick);
+  const acts = h('div', { class: 'acts' }, h('div', { class: 'row' }, churu, app.wear && a === app.mascot ? itemButton(app) : null), petRow, sayForm, quick);
   if (churuLocked) {
     const ll = h('div', { class: 'lockline' }); ll.innerHTML = ICON.lock; ll.append(' 츄르 주기는 이웃 등록 뒤에 할 수 있어요');
     acts.prepend(ll);

@@ -1,11 +1,11 @@
 // 함께 보기 (M0-2): 보는 사람 수(Live)·홍보하기(Promo) (R-12, R-08)
-import * as THREE from 'three';
-import { clamp, fmtCount } from '../core/util.js';
+import { fmtCount } from '../core/util.js';
 import { Caps, capsConnecting } from '../adapters/caps.js';
 import { REGIONS } from '../adapters/regions_data.js';
 import { store } from '../adapters/store.js';
 import { PROMO, adminPowers } from '../state/gate.js';
-import { $, h, toast } from './dom.js';
+import { $, toast } from './dom.js';
+import { notify } from './notice.js';
 import { PROMO_TEXT, CONNECTING_TEXT } from './err_text.js';
 
 // ───────────────────────── 함께 보기 (M0-2): 보는 사람 수 · 홍보하기 · 공유하기 (R-12, R-08, R-11) ─────────────────────────
@@ -36,19 +36,8 @@ export const Live = {
 };
 
 export const Promo = {
-  timer: null, lastAt: +store.get('promoAt', 0) || 0,
-  // 지금 장면에서 고양이 쪽을 160px 정사각으로 잘라 작은 사진으로 만든다 (약 10KB)
-  thumb(app) {
-    const R = app.s.renderer, cv = R.domElement, a = app.selected || app.mascot;
-    R.render(app.s.scene, app.s.camera);
-    const sz = Math.round(Math.min(cv.width, cv.height) * 0.5);
-    let cx = cv.width / 2, cy = cv.height / 2;
-    if (a) { const v = new THREE.Vector3(); a.v.rig.chest.getWorldPosition(v); v.project(app.s.camera); if (v.z < 1) { cx = (v.x * 0.5 + 0.5) * cv.width; cy = (-v.y * 0.5 + 0.5) * cv.height; } }
-    const sx = clamp(cx - sz / 2, 0, cv.width - sz), sy = clamp(cy - sz / 2, 0, cv.height - sz);
-    const c = document.createElement('canvas'); c.width = c.height = 160;
-    c.getContext('2d').drawImage(cv, sx, sy, sz, sz, 0, 0, 160, 160);
-    return c.toDataURL('image/jpeg', 0.7);
-  },
+  lastAt: +store.get('promoAt', 0) || 0,
+  mine: null, // 내가 누른 홍보 { code, at }: 10초 안에 돌아온 같은 홍보는 안내 줄에 띄우지 않는다
   left() { return PROMO.cooldownMs - (Date.now() - this.lastAt); },
   async press(app) {
     if (app.away) return toast('고양이가 인근 지역에 놀러 가서 지금은 홍보할 수 없어요');
@@ -56,36 +45,30 @@ export const Promo = {
     if (capsConnecting()) return toast(CONNECTING_TEXT);
     if (!Caps.room || !Caps.lock) return toast(Caps.notice ? '서버에 연결되지 않아 홍보를 보낼 수 없어요. 새로고침해 주세요' : '이 화면에서는 홍보를 내보낼 수 없어요');
     const m = app.selected && !app.selected.guest ? app.selected : app.mascot; if (!m) return;
-    // 서버(Supabase) 모드: 서버가 code·name 만 받아 보낸다. where 는 받는 쪽이 code 로 찾고 thumb 는 보내지 않는다(8-3)
-    const data = Caps.mode === 'supabase' ? { code: app.dong.c, name: m.cat.name } : { code: app.dong.c, name: m.cat.name, where: app.dong.n, thumb: this.thumb(app), at: Date.now() };
+    // 서버(Supabase) 모드: 서버가 code·name 만 받아 보낸다. where 는 받는 쪽이 code 로 찾는다(8-3)
+    const data = Caps.mode === 'supabase' ? { code: app.dong.c, name: m.cat.name } : { code: app.dong.c, name: m.cat.name, where: app.dong.n, at: Date.now() };
     let ok = false;
+    const prev = this.mine; this.mine = { code: app.dong.c, at: Date.now() }; // 방송이 응답보다 먼저 올 수 있어 누른 순간에 적는다
     try { ok = await Caps.lock.acquire('promo', { holder: Caps.room.id, ttlMs: PROMO.lockMs, data }); }
-    catch (e) { return toast(PROMO_TEXT[e && e.code] || PROMO_TEXT.network, 3600); }
-    if (!ok) return toast(PROMO_TEXT.busy, 3600);
+    catch (e) { this.mine = prev; return toast(PROMO_TEXT[e && e.code] || PROMO_TEXT.network, 3600); }
+    if (!ok) { this.mine = prev; return toast(PROMO_TEXT.busy, 3600); }
     this.lastAt = Date.now(); store.set('promoAt', this.lastAt);
     Caps.room.send('promo', data);
     const b = $('#promo'); b.classList.add('blast'); setTimeout(() => b.classList.remove('blast'), 900);
     toast('구경 오세요! 사이트 전체에 홍보를 내보냈어요');
   },
-  // 다른 사람의 홍보가 도착. 이미 그 지역을 보고 있으면 띄우지 않는다
+  // 다른 사람의 홍보가 도착. 안내 줄 한 줄로 알린다 (M26-32, 안내문구_설계.md)
   receive(d) {
     const app = Live.app;
     const u = d && typeof d.code === 'string' ? REGIONS.unitOf(d.code) : null;
     if (!app || !u) return;
-    if (d.code === app.dong.c) return console.info('[promo] 지금 보는 지역의 홍보라 배너는 띄우지 않아요');
+    if (this.mine && d.code === this.mine.code && Date.now() - this.mine.at < PROMO.lockMs) return console.info('[promo] 내가 보낸 홍보라 안내 줄은 생략해요');
+    if (d.code === app.dong.c) return notify({ text: '지금 이 골목이 홍보되고 있어요', kind: 'news' });
     this.show({ ...d, where: u.n }); // 지역 이름은 보낸 값이 아니라 내 지도에서 찾는다(위조 불가)
   },
   show(d) {
     const app = Live.app; if (!app) return;
-    this.hide();
     const name = String(d.name || '').slice(0, 20), where = String(d.where || '').slice(0, 20);
-    const thumb = typeof d.thumb === 'string' && d.thumb.startsWith('data:image/jpeg') ? d.thumb : '';
-    const b = h('button', { id: 'promoBanner', type: 'button', 'aria-label': `${name} 구경 오세요, ${where}. 누르면 그 지역으로 이동해요`, style: `--dur:${PROMO.showMs}ms`, onclick: () => { this.hide(); app.visit(d.code); } },
-      thumb ? h('img', { src: thumb, alt: '' }) : null,
-      h('div', {}, h('div', { class: 't1' }, h('b', { text: name }), ' 구경 오세요!'), h('div', { class: 't2', text: `${where} · 눌러서 가 보기` })),
-      h('i', { class: 'timebar' }));
-    document.body.append(b);
-    this.timer = setTimeout(() => this.hide(), PROMO.showMs);
+    notify({ text: `${name} 구경 오세요! · ${where}`, kind: 'news', group: '구경 홍보', action: { label: '가 보기', run: () => app.visit(d.code) } });
   },
-  hide() { clearTimeout(this.timer); const b = $('#promoBanner'); if (b) b.remove(); },
 };

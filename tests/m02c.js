@@ -9,17 +9,18 @@ run('m02c (홍보 잠금)', async () => {
   const A = await open(b, U, { width: 800, height: 600, errs, settle: 0 });
   const B = await open(b, U, { width: 800, height: 600, errs, settle: 0 });
   await wait(3500);
-  for (const p of [A, B]) await p.evaluate(() => { window.__t = []; new MutationObserver((ms) => ms.forEach((m) => m.addedNodes.forEach((n) => { if (n.classList && n.classList.contains('toast')) window.__t.push(n.textContent); }))).observe(document.body, { childList: true }); });
+  // 두 창을 나란히 둔 상황: 뒤 탭은 안내 줄이 시간을 멈추므로 보이는 것으로 둔다
+  for (const p of [A, B]) await p.evaluate(() => { Object.defineProperty(document, 'hidden', { get: () => false }); window.__t = []; new MutationObserver((ms) => ms.forEach((m) => m.addedNodes.forEach((n) => { if (n.classList && n.classList.contains('toast')) window.__t.push(n.textContent); }))).observe(document.body, { childList: true, subtree: true }); });
   console.log('locks api', await A.evaluate(() => !!navigator.locks));
   const click = (p, d) => p.evaluate((d) => new Promise((r) => setTimeout(() => { document.querySelector('#promo').click(); r(); }, d)), d);
-  const toasts = async () => { const t = []; for (const p of [A, B]) t.push(...await p.evaluate(() => { const o = window.__t.slice(); window.__t.length = 0; return o; })); return t; };
+  const toasts = async () => { const t = []; for (const p of [A, B]) t.push(...await p.evaluate(() => { const o = window.__t.slice(); window.__t.length = 0; document.querySelectorAll('.toast').forEach((e) => e.remove()); return o; })); return t; };
   const clear = () => A.evaluate(() => { localStorage.removeItem('golmok:lock:promo'); });
   let pass = 0; const gaps = [15, 15, 15, 15, 15, 15, 15, 15, 15, 15, 150, 150];
   for (const gap of gaps) {
     await clear(); await toasts();
     await Promise.all([click(A, 0), click(B, gap)]);
     let t = []; for (let i = 0; i < 60 && t.length < 2; i++) { await wait(100); t.push(...await toasts()); }
-    await wait(600); t.push(...await toasts());
+    await wait(1400); t.push(...await toasts()); // 안내 줄 간격 1.2초 뒤에 나오는 것까지 본다
     const ok = t.filter((x) => x.includes('내보냈')).length, lost = t.filter((x) => x.includes('묻혔')).length;
     const good = ok === 1 && lost === 1; if (good) pass++;
     console.log(JSON.stringify(t), 'gap', gap, 'ok', ok, 'lost', lost, good ? 'PASS' : 'FAIL');
@@ -38,6 +39,6 @@ run('m02c (홍보 잠금)', async () => {
   console.log('plain reload', plain[0], 'stored', plain[1]);
   console.log(`잠금 ${pass}/${gaps.length} 통과`, 'ERR', JSON.stringify(errs));
   await b.close();
-  return pass === gaps.length && exp.length === 1 && exp[0].includes('내보냈') && again.length === 1 && again[0].includes('묻혔')
+  return pass === gaps.length && exp.filter((x) => x.includes('내보냈')).length === 1 && exp.every((x) => x.includes('내보냈') || x === '지금 이 골목이 홍보되고 있어요') && again.length === 1 && again[0].includes('묻혔')
     && r26[0] === '26' && r26[1] === '"11"' && plain[0] === '11' && plain[1] === '"11"' && !errs.length;
 });

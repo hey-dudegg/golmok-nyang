@@ -33,6 +33,7 @@ import { renderBoard } from './ui/board.js';
 import { renderCard, renderRoster } from './ui/card.js';
 import { $, ICON, h, toast } from './ui/dom.js';
 import { renderRanking } from './ui/names_panel.js';
+import { initNotice } from './ui/notice.js';
 import { openPicker } from './ui/picker.js';
 import { openFeedback } from './ui/feedback.js';
 import { openPrivacy, showPrivacyBanner } from './ui/privacy.js';
@@ -51,6 +52,7 @@ import { setupGlLoss } from './app/gl_loss.js';
 import { installErrLog } from './app/err_log.js';
 import { WxUI } from './app/weather_ui.js';
 import { AppProps } from './app/props_app.js';
+import { setupWear } from './app/wear.js';
 
 // ───────────────────────── 앱 ─────────────────────────
 const IS_TOUCH = matchMedia('(pointer: coarse)').matches;
@@ -98,13 +100,14 @@ class App {
     const linked = REGIONS.unitOf(hashCode) || REGIONS.unitOf(qCode); // 링크로 연 세션은 그 지역만 보여 주고, 저장된 기본 지역은 사용자가 직접 바꿀 때만 바꾼다
     const first = linked || REGIONS.unitOf(store.get('region', '') || store.get('dong', '')) || REGIONS.unitOf('11') || REGIONS.units[0];
     LandmarkData.load().then(() => this.refreshBackdrop(true)); // 명소 자료 (R-17): 늦게 와도 배경만 다시 그린다
+    this.wear = setupWear(this); // 시즌 아이템 (M26-32)
     this.goDong(first, undefined, { nosave: !!linked });
     WxUI.init(this);
     this.renderMember();
     this.last = performance.now(); setupGlLoss(this, { canvas: this.canvas, gl: () => this.s.renderer.getContext() });
     requestAnimationFrame((t) => this.frame(t));
     const step = (n, f) => [n, f]; // 한 단계가 실패해도 다음 단계(특히 Live·BoxUi)는 부른다 (M26-14)
-    bootAfterCaps(initCaps(), [step('notice', () => { if (Caps.notice) toast(Caps.notice); }), step('member', () => Member.load()), step('bonds', () => Bonds.load()), step('recipes', () => Recipes.init()), step('board', () => Board.start()), step('names', () => { if (this.dong) Names.watch(this.dong.c, true); }), step('member_ui', () => this.renderMember()), step('card', () => renderCard(this)), step('live', () => Live.init(this)), step('box', () => BoxUi.init(this)), step('hello', () => Hello.start(this)), step('admin', () => AdminPanel.init(this))],
+    bootAfterCaps(initCaps(), [step('notice', () => { if (Caps.notice) toast(Caps.notice); }), step('member', () => Member.load()), step('bonds', () => Bonds.load()), step('recipes', () => Recipes.init()), step('board', () => Board.start()), step('names', () => { if (this.dong) Names.watch(this.dong.c, true); }), step('member_ui', () => this.renderMember()), step('card', () => renderCard(this)), step('live', () => Live.init(this)), step('box', () => BoxUi.init(this)), step('items', () => { this.wear.init(Caps); }), step('hello', () => Hello.start(this)), step('admin', () => AdminPanel.init(this))],
       (n, e) => logErr('js_error', 'boot ' + n + ': ' + bootErrText(e), { ev: n }), () => { Caps.ready = true; });
     Live.render(); // 접속 중 표시(사람 수 숨김·홍보 잠깐 못 누름, 8-6). 접속이 끝나면 Live.init 이 다시 그린다
     setInterval(() => this.updateClock(), 30000);
@@ -147,6 +150,7 @@ class App {
   // ── 동네 이동 ──
   goDong(d, focusCatId, opts) {
     this.propsRegionReset(); // 옛 지역의 오브젝트 제거·선물 타이머를 먼저 끊는다 (M26-22)
+    this.wear.reset(); // 옛 지역의 착용·장면 정리 (M26-32)
     this.dong = d; if (!(opts && opts.nosave)) store.set('region', d.c); if (Live.app) { try { Live.setRegion(d.c); } catch (e) { logErr('js_error', 'goDong Live: ' + (e && e.message)); } try { BoxUi.setRegion(d.c); } catch (e) { logErr('js_error', 'goDong BoxUi: ' + (e && e.message)); } } // 하나가 던져도 장면은 새 지역으로 바뀐다
     try { history.replaceState(null, '', '#' + d.c); } catch (e) {}
     $('#pUp').textContent = d.level === 'sido' ? '대한민국' : d.sido + (d.level === 'sgg' ? '' : ' ' + sggShort(d.sgg));
@@ -242,6 +246,7 @@ class App {
     this.s.critters.tick(this.agents, dt);
     if (now - (this.tripAt || 0) > 250) { this.tripAt = now; this.tripTick(worldNow()); } // 세계 시계 기준 0.25초마다
     this.visitFrame(dt);
+    this.wear.tick(dt * (this.speed || 1), now);
     // 카메라
     if (this.camAnim) {
       const A = this.camAnim; A.t = Math.min(1, A.t + dt / 1.1);
@@ -301,6 +306,7 @@ for (const Part of [AppVisit, AppInteract, AppProps, AppWorld]) for (const k of 
 Recipes.notify = (msg) => toast(msg);
 // 전역 오류 → 로그(L-3). 이 경로가 다시 던져도 앱은 멈추지 않는다. 메시지·파일명은 logger가 마스킹, 글·id는 싣지 않는다
 const logErr = installErrLog();
+initNotice(); // 안내 문구 줄: 이때부터 toast 는 새 줄로 나온다 (M26-32)
 const app = new App();
 if (isTestHost(location.hostname)) { window.__app = app; window.__live = Live; if (new URLSearchParams(location.search).has('admin')) { window.__trips = Trips; window.__TRIP = TRIP; window.__inter = { Names, NAME_RULE, dongPopulation, resolveRule, ruleReaction, REACT_META, THOUGHTS, EMO_POL, TOUCH_TYPES, touchType, petPolarityWeights, makeGenome, makeRng, REACTIONS, makePersonality }; window.__recipe = { validateRecipe, parseRecipeText, Recipes, RecipeStore, recipePrompt, RV, RLIM, RECIPE_SAMPLES, ACTIONS, Clock, STEP }; window.__pose = { CatView, makeGenome, makeRng, POSES, poseTarget, catDims, buildRig, applyPose, GROUND_SINK }; window.__lm = { LandmarkData, landmarkFor, landmarkLabel, VIEW_MODES }; } // 시험용 노출은 ?admin일 때만
 window.__advance = (n) => { TEST.still = (app.frames || 0) + n; window.__still = false; app.last = performance.now(); requestAnimationFrame((t) => app.frame(t)); }; }

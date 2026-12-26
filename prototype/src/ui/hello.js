@@ -21,10 +21,14 @@ function saveVisit(patch) {
 }
 
 // 좁은 화면: 개인정보 띠, 없으면 아래 버튼 줄 바로 위에 붙인다. 띠 높이는 글 줄 수마다 달라 재서 맞춘다
-const UNDER = ['.pv-banner', '#capture', '#promo', '#share', '#roster', '#findCat', '#boxBar'];
+const UNDER = ['.pv-banner', '#capture', '#promo', '#share', '#roster', '#findCat'];
 function placeHello(el) {
   if (!el.className) return; // 숨어 있으면 재지 않는다. 보일 때는 tick 이 종류를 정한 뒤 바로 부른다
   const H = document.documentElement.clientHeight;
+  // 넓은 화면: 위쪽 안내가 지역 이름판과 가로로 겹치면 그 아래로 내린다(css --hello-under)
+  const plate = $('#plate'), pr = plate && plate.getBoundingClientRect();
+  const hit = innerWidth > 720 && pr && pr.right > (document.documentElement.clientWidth - el.offsetWidth) / 2;
+  el.style.setProperty('--hello-under', hit ? Math.round(pr.bottom + 8) + 'px' : '0px');
   let top = H;
   if (innerWidth <= 720) for (const s of UNDER) { const e = $(s), r = e && e.getBoundingClientRect(); if (r && r.height && r.top > H / 2) top = Math.min(top, r.top); }
   el.style.bottom = top < H ? H - top + 10 + 'px' : '';

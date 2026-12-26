@@ -41,6 +41,7 @@ run('names_ui (익명 이름 짓기·게시판 준비 중)', async () => {
     m = await member({ view }); t(`어드민 보기 ${view} 버튼은 그대로 보인다`, m.shown && m.text === text, JSON.stringify(m));
   }
   await p.evaluate(() => { document.querySelectorAll('.toast').forEach((e) => e.remove()); document.querySelector('#btnMember').click(); });
+  await p.waitForFunction(() => !!document.querySelector('.toast'), { timeout: 3000 }).catch(() => {}); // 안내 줄은 앞 줄과 1.2초 간격을 둔다
   t('막힌 길에서는 가입 시트 대신 토스트가 나온다', !(await has('#nick')) && await p.evaluate(() => [...document.querySelectorAll('.toast')].some((e) => e.textContent === '아직 준비 중인 기능이에요')));
   await member({});
   // 게시판: 준비 중

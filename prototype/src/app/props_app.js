@@ -4,6 +4,7 @@ import * as THREE from 'three';
 import { HOP, PS, registerPropActions, resetSlot } from '../core/prop_actions.js';
 import { ACTIONS } from '../core/behavior.js';
 import { giftClearFor } from '../core/gift_yield.js';
+import { CURIOUS, curiousStart } from '../core/curious.js';
 import { CRATE, GIFT, PROPS, giftWorld, slotWorld, PROP_KINDS, propClaim, propOccupant, propSlots } from '../core/props.js';
 import { isTestHost } from '../core/test_host.js';
 import { Clock } from '../state/clock.js';
@@ -26,6 +27,7 @@ export class AppProps {
   // 안 끊으면 옛 지역의 콜백이 id 'gift0' 로 새 지역의 선물 상자를 지운다 (M26-22). goDong 이 장면을 다시 짓기 전에 부른다.
   propsRegionReset() {
     this._propsPend = []; if (this._propsTimer) { clearInterval(this._propsTimer); this._propsTimer = null; }
+    this._curNew = null;
     if (this._giftT) { clearTimeout(this._giftT); this._giftT = null; }
     if (this.s && this.s.env) this.s.env.traverse((o) => { if (o.userData && o.userData.pop) { clearInterval(o.userData.pop); o.userData.pop = null; } }); // giftPop 의 setInterval
   }
@@ -60,6 +62,11 @@ export class AppProps {
     Box.on((b, why) => this.giftSync(b, why));
   }
   giftSync(box, why) {
+    if (box) { // 호기심은 방금 놓인 상자(내가 놓음·방송)에만: 접속 때 있던 상자·같은 id 의 갱신은 제외 (M26-33)
+      const seen = this._boxSeen || (this._boxSeen = new Set());
+      if ((why === 'recv' || why === 'place') && !seen.has(box.id) && Box.now() - box.placed < CURIOUS.freshMs) this._curNew = box.id;
+      seen.add(box.id);
+    }
     if (why === 'region' || !this.s || !this.dong) return; // 지역이 바뀌면 장면을 다시 짓고 buildPropsFor 가 놓는다
     const cur = PROPS.layout.find((q) => q.id === GIFT.id && !q.gone);
     if (cur && box && cur.boxId === box.id) { cur.until = box.until; Clock.cache.clear(); return; }
@@ -75,6 +82,7 @@ export class AppProps {
     if (waited < 4000 && giftClearFor(this.agents, { x: gw.x, z: gw.z, hx: CRATE.l / 2, hz: CRATE.w / 2, rot: 0 })) { // 걸친 고양이는 걸어서 비킨다 (M26-30)
       this._giftT = setTimeout(() => this.giftTry(waited + 250), 250); return; }
     addGift(this.s, this.s.env, gw, stdMat, true); Clock.cache.clear();
+    if (this._curNew === box.id) { this._curNew = null; this.lastCurious = curiousStart(this.agents, gw, { busy: this.busy ? this.busyCat || this.mascot : null }); }
   }
   // 지점 표시: 접근점 파랑 / 지점 초록 / 점유 빨강 (어드민, 7장)
   propsMarks(show) {

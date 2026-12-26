@@ -17,6 +17,7 @@ import { Trips, unitName } from '../sim/trips.js';
 import { renderCard } from './card.js';
 import { h, toast } from './dom.js';
 import { buildFeedbackSection } from './feedback_admin.js';
+import { buildItemSection } from './item_admin.js';
 import { buildLandmarkSection } from './landmark_admin.js';
 import { buildModSection } from './mod_admin.js';
 import { buildPropsSection } from './props_admin.js';
@@ -69,7 +70,7 @@ export const AdminPanel = {
     const s1 = sec('행동 재생', true,
       h('div', { class: 'row' }, h('label', { for: 'adSpeed', text: '속도' }), speed, h('label', { class: 'check', for: 'adRep' }, rep, h('span', { text: '반복' })), resume),
       h('div', { class: 'adsub', text: '일정 행동' }), h('div', { class: 'adgrid' }, ...Object.entries(ACTIONS).filter(([k]) => !k.startsWith('rcp_')).map(([k, A]) => playBtn(k, A.label))),
-      h('div', { class: 'adsub', text: '교감 반응' }), h('div', { class: 'adgrid' }, ...Object.entries(REACTIONS).map(([k, R]) => playBtn(k, R.label))));
+      h('div', { class: 'adsub', text: '교감 반응' }), h('div', { class: 'adgrid' }, ...Object.entries(REACTIONS).filter(([k]) => k !== 'item_on' && k !== 'shake_off').map(([k, R]) => playBtn(k, R.label))));
     speed.id = 'adSpeed';
 
     // 2) 상태 조절
@@ -132,7 +133,7 @@ export const AdminPanel = {
       h('div', { class: 'adsub', text: '홍보 안내창 (나에게만)' }),
       h('div', { class: 'adrow2' }, target, h('button', { type: 'button', class: 'btn adbtn', text: '안내창 띄우기', onclick: () => {
         const a = app.selected || app.mascot; if (!a) return;
-        Promo.show({ code: target.value, name: a.cat.name, where: REGIONS.unitOf(target.value).n, thumb: Promo.thumb(app) });
+        Promo.show({ code: target.value, name: a.cat.name, where: REGIONS.unitOf(target.value).n });
       } })),
       h('div', { class: 'adsub', text: '보는 사람 수 가짜 값 (이 화면에서만)' }),
       h('div', { class: 'adrow2' }, fakeIn, fakeOut, h('button', { type: 'button', class: 'btn adbtn', text: '실제 값', onclick: () => setFake(null) })),
@@ -182,7 +183,8 @@ export const AdminPanel = {
     const s11 = sec('명소 미리보기 (R-17)', false, buildLandmarkSection(this));
     const s12 = sec('숨김 검토 (신고 3회 숨김, 복구·삭제)', false, buildModSection());
     const s13 = sec('오브젝트 (자동차, M3-6)', false, buildPropsSection(this));
-    body.append(s1, s2, s3, s6, s4, s5, s7, s8, s9, s10, s11, s12, s13, this.info);
+    const s14 = sec('시즌 아이템 (산타 모자 미리보기)', false, buildItemSection(this));
+    body.append(s1, s2, s3, s6, s4, s5, s7, s8, s9, s10, s11, s12, s13, s14, this.info);
     document.body.append(el); this.el = el;
     this.refresh();
     this.timer = setInterval(() => this.refresh(), 1000);

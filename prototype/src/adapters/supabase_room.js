@@ -1,9 +1,10 @@
 // Supabase 실시간 room·lock (D-79·D-142, 설계 2차_연결_실시간.md 8-5). LocalMock 의 room·lock 과 같은 모양.
 // room: 사람 수는 서버가 센다(Presence 안 씀). 보이는 동안 60초마다 rpc seen_ping 으로 {here, all}을 받아 마지막 값을 보여 준다(지역 코드만 보냄 - uid·닉네임 없음).
-//       홍보·상자 수신은 비공개 채널 gn:site 의 broadcast 'promo'·'box'. 채널이 끊겨도 사람 수는 계속 오고, 채널은 무작위 지연 뒤 스스로 다시 만든다.
+//       홍보·상자·아이템 수신은 비공개 채널 gn:site 의 broadcast 'promo'·'box'·'wear'. 채널이 끊겨도 사람 수는 계속 오고, 채널은 무작위 지연 뒤 스스로 다시 만든다.
 // lock: 클라이언트는 broadcast 를 보낼 수 없다. rpc promo_claim 이 서버에서 판정하고 이긴 경우에만 서버가 내보낸다.
 // client 는 인자로 받아 시험에서 가짜를 넣는다. 보이는 동안만 접속한다(60초 넘게 숨겨지면 채널 해제, 다시 보이면 재가입).
 import { validateBoxPayload } from '../core/box.js';
+import { validateWear } from '../core/item_rules.js';
 const TOPIC = 'gn:site';
 export const SEEN_PING_MS = 60000, SEEN_JITTER_MS = 10000, SEEN_MOVE_MS = 2000, SEEN_STALE_MS = 180000, ROOM_ISSUE_MS = 300000;
 export const CH_RETRY_MIN_MS = 2000, CH_RETRY_MAX_MS = 20000, CH_RETRY_CAP_MS = 120000;
@@ -75,6 +76,10 @@ export function createRoom(client, opts = {}) {
     c.on('broadcast', { event: 'box' }, (m) => { // 나쁜 페이로드는 버린다(설계 3장)
       const p = validateBoxPayload(m && m.payload); if (!p || ch !== c) return;
       for (const f of handlers) { try { f('box', p, null); } catch (e) {} }
+    });
+    c.on('broadcast', { event: 'wear' }, (m) => { // 시즌 아이템(M26-32). 모르는 아이템·나쁜 값은 버린다
+      const p = validateWear(m && m.payload); if (!p || ch !== c) return;
+      for (const f of handlers) { try { f('wear', p, null); } catch (e) {} }
     });
     c.subscribe((status, err) => {
       if (ch !== c) return;

@@ -9,6 +9,7 @@ import { PoseQueue, blendPose } from '../core/pose_plan.js';
 import { PARAM_KEYS, poseTarget } from '../render/poses.js';
 import { PS, hopTick, leaveSteps, noteAct, propFrameTick, resetSlot, slotReactSteps } from '../core/prop_actions.js';
 import { giftSteer, giftYieldTick } from '../core/gift_yield.js';
+import { curiousTick } from '../core/curious.js';
 
 export class CatAgent {
   constructor(cat, view, world, rng) {
@@ -216,6 +217,7 @@ export class CatAgent {
       this.ov = {};
       if (this.step.tick(this, dt)) this.step = null;
     }
+    curiousTick(this); // 새 상자 호기심의 시간 제한·정리 (M26-33)
     giftYieldTick(this, dt); // 선물 상자와 겹치면 비킨다 (M26-30)
     // 이동
     let speedNow = 0;

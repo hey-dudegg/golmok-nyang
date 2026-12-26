@@ -31,8 +31,12 @@ export const ICON = {
   dice: '<svg class="i" viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="3"/><circle cx="9" cy="9" r="1"/><circle cx="15" cy="15" r="1"/><circle cx="15" cy="9" r="1"/><circle cx="9" cy="15" r="1"/></svg>',
   cat: '<svg viewBox="0 0 64 64" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M14 30l-2-16 10 8h20l10-8-2 16c2 4 3 7 3 11 0 10-9 15-21 15S11 51 11 41c0-4 1-7 3-11z"/><path d="M25 38h.01M39 38h.01M30 44l2 2 2-2"/></svg>',
 };
+// 안내 줄(ui/notice.js)이 자기를 등록한다. 등록 전이거나 실패하면 아래의 한 줄 토스트로 보여 문구가 사라지지 않는다
+let toastSink = null;
+export function onToast(fn) { toastSink = fn; }
 export function toast(msg, ms = 2600) {
-  const t = h('div', { class: 'toast', role: 'status', text: msg });
+  try { if (toastSink && toastSink(msg)) return; } catch (e) { console.warn('notice', e); }
+  const t = h('div', { class: 'toast solo', role: 'status', text: msg });
   document.body.append(t);
   setTimeout(() => { t.style.opacity = '0'; t.style.transition = 'opacity .4s'; }, ms);
   setTimeout(() => t.remove(), ms + 500);

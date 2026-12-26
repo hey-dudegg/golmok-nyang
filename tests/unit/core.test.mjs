@@ -20,6 +20,7 @@ import { tripConfig, createTrips, NEIGHBORS } from '../../prototype/src/core/tri
 import { touchType, petPolarityWeights, resolveRule, REACT_META, THOUGHTS, EMO_POL, TOUCH_TYPES, interpret } from '../../prototype/src/core/touch_rules.js';
 import { validateRecipe, parseRecipeText, recipePrompt, RV, RLIM, RECIPE_SAMPLES } from '../../prototype/src/core/recipe_rules.js';
 import { NAME_RULE } from '../../prototype/src/core/name_rules.js';
+import '../../prototype/src/core/item_actions.js'; // 페이지처럼 시즌 아이템 반응 2개를 표에 더한 뒤 비교한다 (M26-32)
 
 const require = createRequire(import.meta.url);
 const { refCases } = require('./ref_cases.js');
@@ -51,6 +52,11 @@ for (const k of Object.keys(REF)) {
   });
 }
 test('결정성: 같은 계산을 다시 해도 같다', () => { assert.deepEqual(refCases(makeApi()), NOW); });
+test('시즌 아이템 반응 2개(item_on·shake_off)를 빼면 반응표는 M26-32 전과 같다', () => {
+  const drop = (o) => { const { item_on, shake_off, ...rest } = o; assert.ok(item_on && shake_off); return rest; };
+  const old = refCases({ ...makeApi(), REACTIONS: drop(REACTIONS), REACT_META: drop(REACT_META) }).tables;
+  assert.deepEqual([old.REACT_META, old.REACTIONS], [512228771, 4148499384]);
+});
 
 // ── 2) state.json 기준값 (snapshot.js 와 같은 계산) ──
 const H = (s) => { let h = 5381; for (let i = 0; i < s.length; i++) h = ((h * 33) ^ s.charCodeAt(i)) >>> 0; return h; };

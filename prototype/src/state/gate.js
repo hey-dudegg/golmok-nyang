@@ -24,5 +24,5 @@ export const nickOf = () => (Member.me ? Member.me.nick : Admin.active ? '어드
 export const loginHeld = () => Caps.mode !== 'artifact' && !Caps.features.login;
 // 공유 채널 켜짐 설정 (D-17). 카카오톡·인스타는 만들어 두고 비활성. 어드민이 화면 확인용으로 켜 볼 수 있다
 export const SHARE_ENABLED = { link: true, x: true, threads: true, kakao: false, insta: false };
-export const PROMO = { lockMs: 10000, showMs: 5000, cooldownMs: 60000 }; // D-15
+export const PROMO = { lockMs: 10000, cooldownMs: 60000 }; // D-15
 export function gatedList() { return Object.keys(GATE).filter((k) => GATE[k] === '회원').map((k) => GATE_LABEL[k]).join(', ') || '일부 기능'; }
