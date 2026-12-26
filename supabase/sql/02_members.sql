@@ -17,8 +17,10 @@ drop policy if exists members_insert on public.members;
 create policy members_insert on public.members for insert to authenticated with check (uid = auth.uid() and not public.is_anon());
 drop policy if exists members_update on public.members;
 create policy members_update on public.members for update to authenticated using (uid = auth.uid()) with check (uid = auth.uid());
-revoke all on public.members from anon;
-revoke update on public.members from authenticated;
+-- 표 권한: 모두 거두고 필요한 것만(자동 부여 유무와 무관하게 같은 결과). 탈퇴(삭제)는 member_leave() 로만.
+revoke all on public.members from anon, authenticated;
+grant select on public.members to authenticated;                -- 본인·어드민 행만(정책)
+grant insert (uid, nick, home, age_ok, terms_ver) on public.members to authenticated;   -- 시각 열은 서버가 정한다
 grant update (nick, home) on public.members to authenticated;   -- 그 밖의 열은 바꿀 수 없다
 
 -- 약관 버전이 app_config.terms_ver 와 다르면 가입 거부. (닉네임 필터는 05_moderation 에서 이 함수를 교체해 더한다)
@@ -48,4 +50,5 @@ alter table public.bonds enable row level security;
 drop policy if exists bonds_own on public.bonds;
 create policy bonds_own on public.bonds for all to authenticated
   using (uid = auth.uid() and public.is_member()) with check (uid = auth.uid() and public.is_member());
-revoke all on public.bonds from anon;
+revoke all on public.bonds from anon, authenticated;
+grant select, insert, update on public.bonds to authenticated;   -- 본인 행만(정책). 삭제는 계정 삭제에 딸려서만

@@ -9,7 +9,7 @@ create table if not exists public.posts (
   uid uuid references auth.users on delete cascade,        -- null = 이전 데이터(D-51)
   legacy_author text, nick text not null,
   body text not null check (char_length(body) between 1 and 500),
-  img text,                                                -- 저장소 경로 '<uid>/<id>.webp|jpg', 서버(post_attach)만 채움
+  img text,                                                -- 저장소 경로 'p/<id>.webp|jpg', 서버(post_attach)만 채움
   status text not null default 'ok' check (status in ('ok','hidden','removed')),
   hidden_at timestamptz, created_at timestamptz not null default now());
 create index if not exists posts_created_idx on public.posts (created_at desc);
@@ -26,6 +26,8 @@ create index if not exists post_comments_post_idx on public.post_comments (post_
 create table if not exists public.post_likes (
   post_id uuid references public.posts on delete cascade,
   uid uuid references auth.users on delete cascade, primary key (post_id, uid));
+-- 계정 삭제(cascade)·삭제 요청이 uid 로 찾으므로 인덱스(기본키는 post_id 가 앞이라 uid 검색에 못 씀, M26-21)
+create index if not exists post_likes_uid_idx on public.post_likes (uid);
 
 alter table public.posts enable row level security;
 alter table public.post_comments enable row level security;
@@ -33,7 +35,11 @@ alter table public.post_likes enable row level security;
 
 -- 표 권한: 모두 거두고 필요한 것만. 서버가 정하는 열(nick·img·status·시각)은 클라이언트가 넣을 수 없다.
 revoke all on public.posts, public.post_comments, public.post_likes from anon, authenticated;
-grant select on public.posts, public.post_comments, public.post_likes to anon, authenticated;
+-- 작성자 uid 열은 읽기 권한을 주지 않는다(D-132). 목록은 12_reads 의 board_list 로 읽는다. 다시 실행해도 같게 먼저 표 전체 select 를 거둔다.
+revoke select on public.posts, public.post_comments, public.post_likes from anon, authenticated;
+grant select (id, legacy_author, nick, body, img, status, hidden_at, created_at) on public.posts to anon, authenticated;
+grant select (id, post_id, legacy_author, nick, body, status, hidden_at, created_at) on public.post_comments to anon, authenticated;
+grant select (post_id) on public.post_likes to authenticated;   -- 취소 delete 의 WHERE 용. 익명(anon 역할)은 없음
 grant insert (uid, body) on public.posts to authenticated;
 grant insert (post_id, uid, body) on public.post_comments to authenticated;
 grant insert (post_id, uid) on public.post_likes to authenticated;
