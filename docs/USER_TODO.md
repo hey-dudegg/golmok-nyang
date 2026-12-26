@@ -83,7 +83,7 @@
 - [x] Cloudflare → **Turnstile → Add widget**. 도메인은 `golmok-nyang.pages.dev`, `test.golmok-nyang.pages.dev`, 모드는 **Managed**
 - [x] **Site Key**는 팀장에게 전달합니다(공개값). 팀장이 앱에 넣어 배포합니다.
 - [x] (2026-12-20 테스트 접속 성공) 테스트 프로젝트: Authentication → Captcha protection에 **Secret Key**를 넣고 켭니다.
-- [ ] **운영 프로젝트**도 같은 방법으로 넣고 켭니다. **12번 병합 전에** 합니다(지금 운영 화면은 새 DB를 쓰지 않아 먼저 켜도 됩니다).
+- [x] (2026-12-26) **운영 프로젝트**도 같은 방법으로 넣고 켭니다. **12번 병합 전에** 합니다(지금 운영 화면은 새 DB를 쓰지 않아 먼저 켜도 됩니다).
 - [ ] 의견 보내기 스팸 방지(M26-17, 화면이 배포된 뒤): Cloudflare Pages → 설정 → 환경 변수에 `TURNSTILE_SECRET_KEY`를 **암호화**로 넣고 다시 배포합니다. 테스트는 Preview, 운영은 Production입니다. 넣은 뒤 의견을 1번 보내 메일이 오는지 봅니다. 안 넣으면 지금처럼 확인 없이 보내집니다.
 - [ ] 테스트 주소의 콘솔에 빨간 CSP 오류가 없는지 봅니다.
 
@@ -92,17 +92,19 @@
 - [ ] Cloudflare에서 Web Analytics를 켜고, 무료 봇 차단(Bot Fight Mode)을 켭니다. 검색 노출 차단(noindex)은 시험 기간 동안 유지합니다(D-133).
 
 ## 11-1. 운영 DB가 켜져 있는지 확인 (M26-12, 병합 전)
-- [ ] Supabase에서 `golmok-nyang`(운영)이 **Paused**가 아닌지 봅니다. 멈춰 있으면 Restore를 누릅니다. 정지 방지 예약은 `main`에 올라간 뒤부터 동작합니다.
-- [ ] 운영·테스트 모두 Realtime 설정의 **Allow public access가 꺼져 있는지** 다시 봅니다(3번에서 끔).
-- [ ] 운영 Authentication → Rate Limits에서 익명 로그인 한도 숫자를 봅니다. 숫자는 채팅으로 알려 주셔도 됩니다.
+- [x] (2026-12-26) Supabase에서 `golmok-nyang`(운영)이 **Paused**가 아닌지 봅니다. 멈춰 있으면 Restore를 누릅니다. 정지 방지 예약은 `main`에 올라간 뒤부터 동작합니다.
+- [x] (2026-12-26) 운영·테스트 모두 Realtime 설정의 **Allow public access가 꺼져 있는지** 다시 봅니다(3번에서 끔).
+- [x] (2026-12-26) 운영 Authentication → Rate Limits에서 익명 로그인 한도 숫자를 봅니다. 숫자는 채팅으로 알려 주셔도 됩니다.
 
 ## 12. 운영 공개 (D-137: DB 먼저, 화면 나중. 자세한 순서는 docs/design/운영_병합_PR_초안.md)
 ### 12-1. DB PR (10번 운영 캡차, 11-1번이 끝난 뒤)
 - (2026-12-25) `db-first`를 새 버전(a4a525a)으로 올렸습니다. 10번 운영 캡차와 11-1번을 마친 뒤 진행하시면 됩니다(D-141).
-- [ ] 팀장이 올린 `db-first` 브랜치로 GitHub에서 PR(`db-first` → `main`)을 만들고 병합합니다.
-- [ ] Actions sql-apply의 **production 승인**(Review deployments → Approve)을 누르고, Summary에 "적용" 줄이 12개인지 봅니다.
-- [ ] Actions → sql-apply → Run workflow: 대상 `production`, **run_check 체크**로 1회 실행하고 승인합니다. 성공해야 합니다.
-- [ ] Actions → **keepalive** → Run workflow로 실행해, 두 줄 모두 HTTP 200인지 봅니다.
+- [x] (2026-12-26) 팀장이 올린 `db-first` 브랜치로 GitHub에서 PR(`db-first` → `main`)을 만들고 병합합니다.
+- [x] (2026-12-26) Actions sql-apply의 **production 승인**(Review deployments → Approve)을 누르고, Summary에 "적용" 줄이 12개인지 봅니다.
+- [x] (2026-12-26) Actions → sql-apply → Run workflow: 대상 `production`, **run_check 체크**로 1회 실행하고 승인합니다. 성공해야 합니다.
+- [ ] (2026-12-26 첫 실행 실패, 수정함) **[테스트]** Supabase에서 `golmok-nyang-test`가 Paused면 Restore를 누릅니다.
+- [ ] GitHub에서 `db-first` → `main` PR(keepalive 수정 1개 파일)을 만들고 병합합니다.
+- [ ] 병합 뒤 Actions → **keepalive** → Run workflow(`main`)로 실행해, prod·test 두 줄 모두 HTTP 200인지 봅니다.
 ### 12-2. 화면 PR (12-1과 7번 확인이 끝난 뒤)
 - [ ] `test` → `main` PR을 병합합니다.
 - [ ] 카카오톡·스레드에 운영 주소를 보내 미리보기 그림이 뜨는지 봅니다.
