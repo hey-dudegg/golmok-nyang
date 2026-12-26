@@ -27,15 +27,22 @@ jobs:
           cp prototype/src/config.js "$RUNNER_TEMP/config.mjs"
           node --input-type=module -e '
             const { pathToFileURL } = await import("node:url");
+            const { appendFileSync } = await import("node:fs");
+            // 로그인 없이도 보이도록 결과를 실행 요약과 오류 주석에 남긴다. 주소와 키는 넣지 않는다.
+            const report = (line, ok) => {
+              console.log(line);
+              if (process.env.GITHUB_STEP_SUMMARY) appendFileSync(process.env.GITHUB_STEP_SUMMARY, "- " + line + "\n");
+              if (!ok) console.log("::error title=keepalive::" + line);
+            };
             const { SUPABASE_CONFIG } = await import(pathToFileURL(process.env.RUNNER_TEMP + "/config.mjs").href);
             let bad = 0;
             for (const [name, c] of Object.entries(SUPABASE_CONFIG)) {
               if (!c || !c.url || !c.key) { console.log(name + ": 설정 없음, 건너뜀"); continue; }
               try {
                 const r = await fetch(c.url + "/rest/v1/posts?select=id&limit=1", { headers: { apikey: c.key }, signal: AbortSignal.timeout(20000) });
-                console.log(name + ": HTTP " + r.status);
+                report(name + ": HTTP " + r.status, r.ok);
                 if (!r.ok) bad++;
-              } catch (e) { console.log(name + ": 요청 실패 " + e.name + " " + (e.cause?.code ?? "")); bad++; }
+              } catch (e) { report(name + ": 요청 실패 " + e.name + " " + (e.cause?.code ?? ""), false); bad++; }
             }
             process.exit(bad ? 1 : 0);
           '

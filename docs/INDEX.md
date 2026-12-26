@@ -1,7 +1,7 @@
 # INDEX (마지막 갱신: 2026-12-26)
 ## 현재
 - 마일스톤: M26 크게(배포까지) 진행(12-05 승인). 사용자 할 일: USER_TODO.md
-- 다음: 테스트 DB 익명 로그인 켜기·Secret 대상 확인→keepalive 재실행→폰 확인→화면 PR(D-147). 시험 중: D-149
+- 다음: 사용자 keepalive 새 실행(Re-run 아님)·테스트 사이트 확인→화면 PR(D-147). 전체 시험 24/24. 시험 중: D-149
 - 로컬 저장소가 원본. 원본 아티팩트: https://claude.ai/artifact/S2WQEgUYBgfJfc99d9RhoL (D-51, D-21)
 ## 이번 마일스톤 작업 (M26)
 | 작업 | 내용 | 담당 | 관련 | 상태 |
@@ -9,7 +9,7 @@
 | M26-1~3·5·6·9 | 커밋·소품 우회 문구·간헐 실패 / Turnstile·개인정보 문안·그림 경로 uid 제거 | 팀장·devops 외 | D-22 R-24 R-19 D-132 D-134 | 완료 |
 | M26-4 | sql-apply 결과 반영·두 브라우저 실시간 확인 지원 | devops·사용자 | D-110 R-12 | 접속 중 동작 수정 test 푸시·사용자 재확인 대기 |
 | M26-7 | 보안 최종 판정·보완(log 한도·uid 숨김 U2 로컬) | security·developer | R-19 D-38 | 판정 완료: 조건부 가능(운영 캡차 켬) |
-| M26-8 | test→main 병합 PR 준비(병합·운영 승인은 사용자) | devops·팀장 | D-22 D-38 | DB·keepalive PR 병합됨. 앱 DB 주소 정정함, Secret 대상 확인 대기 |
+| M26-8 | test→main 병합 PR 준비(병합·운영 승인은 사용자) | devops·팀장 | D-22 D-38 | DB·keepalive PR 병합됨. 앱 DB 주소 정정함, 테스트 Secret 정상 확인 |
 | M26-10~14 | 날씨 대체·실패 캐시 / 레드팀 / 90일 정리·이름 복구·시작 오류 격리 | developer·security 외 | D-135 D-136 D-104 | 완료·test 푸시 |
 | M26-15~17 | 이름 14세 확인 / 삭제 요청 SQL·백업(실서버 복구 미확인) / 의견 Turnstile(키는 사용자) | developer | D-139 D-140 D-132 R-16 | 완료·test 푸시 |
 | M26-18·19 | 화면 멈춤 안내·게시판·시각 보정·main.js 분할 / 무응답 제한·vendor 대조 | developer·debugger | R-09 R-19 D-47 | 완료·test 푸시 |
