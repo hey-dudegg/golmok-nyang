@@ -102,8 +102,8 @@
 - [x] (2026-12-26) 팀장이 올린 `db-first` 브랜치로 GitHub에서 PR(`db-first` → `main`)을 만들고 병합합니다.
 - [x] (2026-12-26) Actions sql-apply의 **production 승인**(Review deployments → Approve)을 누르고, Summary에 "적용" 줄이 12개인지 봅니다.
 - [x] (2026-12-26) Actions → sql-apply → Run workflow: 대상 `production`, **run_check 체크**로 1회 실행하고 승인합니다. 성공해야 합니다.
-- [ ] (2026-12-26 첫 실행 실패, 수정함) **[테스트]** Supabase에서 `golmok-nyang-test`가 Paused면 Restore를 누릅니다.
-- [ ] GitHub에서 `db-first` → `main` PR(keepalive 수정 1개 파일)을 만들고 병합합니다.
+- [ ] **[테스트]** Supabase `golmok-nyang`(zbbt…) → Authentication → Sign In / Providers에서 **Allow anonymous sign-ins를 켭니다**. 라이브는 `golmok_nyang_live`(lpnv…)입니다.
+- [x] (2026-12-26) GitHub에서 `db-first` → `main` PR(keepalive 수정 1개 파일)을 만들고 병합합니다.
 - [ ] 병합 뒤 Actions → **keepalive** → Run workflow(`main`)로 실행해, prod·test 두 줄 모두 HTTP 200인지 봅니다.
 ### 12-2. 화면 PR (12-1과 7번 확인이 끝난 뒤)
 - [ ] `test` → `main` PR을 병합합니다.
