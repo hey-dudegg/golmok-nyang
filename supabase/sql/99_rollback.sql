@@ -1,7 +1,18 @@
 -- 99_rollback.sql  (되돌리기. 평소에는 실행하지 않는다. 테스트 프로젝트를 처음 상태로 돌릴 때만)
--- 목적: 01~13 이 만든 것을 역순으로 지운다(08 삭제는 맨 앞).
+-- 목적: 01~14 가 만든 것을 역순으로 지운다(08 삭제는 맨 앞).
 -- 주의: members·bonds·posts·names2·app_config·admins 등의 데이터가 모두 사라진다. 익명·회원 계정(auth.users)은 지우지 않는다.
 --       버킷 captures 와 그 파일은 SQL 로 지울 수 없다(저장소가 막음). 필요하면 대시보드 Storage 에서 지운다.
+
+-- 14_item (13_seen 보다 먼저): 시즌 아이템 함수·표 삭제(app_config 의 items 는 app_config 와 함께 지워진다)
+drop function if exists public.item_clear(text);
+drop function if exists public.item_try(text, text);
+drop function if exists public.item_list();
+drop function if exists public.gn_item_send(text, text, uuid, timestamptz, timestamptz);
+drop function if exists public.gn_item_payload(text, text, uuid, timestamptz, timestamptz);
+drop function if exists public.gn_item_json(public.item_wear, uuid);
+drop function if exists public.gn_item_open(jsonb, timestamptz);
+drop table if exists public.item_log;
+drop table if exists public.item_wear;
 
 -- 13_seen (맨 앞의 맨 앞의 맨 앞): 사람 수 집계 함수·표 삭제
 drop function if exists public.seen_ping(text, boolean);
