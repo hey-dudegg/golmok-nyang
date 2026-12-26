@@ -63,6 +63,8 @@ begin
   insert into auth.users (id, aud, role, is_anonymous)
     select uid, 'authenticated', 'authenticated', who like 'anon%' from gn_test.ids;
   insert into public.admins (uid) select uid from gn_test.ids where who = 'adm1';
+  -- 실제 자료가 있는 DB(라이브 포함)에서도 같은 결과가 나게 시험이 세는 자료를 비운다. 이 블록은 끝의 gn_undo 로 모두 되돌린다.
+  if to_regclass('public.posts') is not null then delete from public.posts; end if;   -- 댓글·좋아요 cascade
 
   update public.app_config set value = '{"login":false,"board_write":false,"names_anon":true}' where key = 'features';
   update public.app_config set value = '"2026-10"' where key = 'terms_ver';
@@ -168,7 +170,7 @@ begin
   perform gn_test.allowed('07 회원 탈퇴 허용', 'select public.member_leave()');
   perform gn_test.back();
   perform gn_test.eq('07 탈퇴하면 계정 삭제', $$select count(*)::text from auth.users where id = gn_test.uid('mem1')$$, '0');
-  perform gn_test.eq('07 탈퇴하면 회원 행·교감 기록 삭제', $$select (select count(*) from public.members)::text || '/' || (select count(*) from public.bonds)::text$$, '0/0');
+  perform gn_test.eq('07 탈퇴하면 회원 행·교감 기록 삭제', $$select (select count(*) from public.members where uid = gn_test.uid('mem1'))::text || '/' || (select count(*) from public.bonds where uid = gn_test.uid('mem1'))::text$$, '0/0');
 
 
   -- 결과를 변수로 옮긴 뒤 일부러 오류를 내 위의 모든 변경을 되돌린다

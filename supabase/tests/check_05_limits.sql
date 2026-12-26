@@ -61,6 +61,8 @@ begin
   insert into auth.users (id, aud, role, is_anonymous)
     select uid, 'authenticated', 'authenticated', who like 'anon%' from gn_test.ids;
   insert into public.admins (uid) select uid from gn_test.ids where who = 'adm1';
+  -- 실제 자료가 있는 DB(라이브 포함)에서도 같은 결과가 나게 시험이 세는 자료를 비운다. 이 블록은 끝의 gn_undo 로 모두 되돌린다.
+  if to_regclass('public.names2') is not null then delete from public.names2; end if;
 
   update public.app_config set value = '{"login":false,"board_write":false,"names_anon":true}' where key = 'features';
   update public.app_config set value = '"2026-10"' where key = 'terms_ver';

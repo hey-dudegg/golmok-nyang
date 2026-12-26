@@ -60,6 +60,8 @@ begin
 
   -- ===== [13] 사람 수 집계 (13_seen.sql 이 있을 때만) =====
   if to_regprocedure('public.seen_ping(text,boolean)') is not null then
+    -- 실제 자료가 있는 DB(라이브 포함)에서도 같은 결과가 나게 시험이 세는 자료를 비운다. 이 블록은 끝의 gn_undo 로 모두 되돌린다.
+    delete from public.seen_now;
     -- 정적
     perform gn_test.eq('13 seen_ping security definer', $$select prosecdef::text from pg_proc where oid = 'public.seen_ping(text,boolean)'::regprocedure$$, 'true');
     perform gn_test.eq('13 seen_ping search_path 고정', $$select ('search_path=""' = any(proconfig))::text from pg_proc where oid = 'public.seen_ping(text,boolean)'::regprocedure$$, 'true');
@@ -93,7 +95,7 @@ begin
     perform gn_test.as_user('anon1', true);
     perform gn_test.eq('13 지역 이동 즉시 반영', $$select public.seen_ping('r:26')::text$$, '{"all": 3, "here": 2}');
     perform gn_test.back();
-    perform gn_test.eq('13 표에는 사람마다 한 행', $$select count(*)::text from public.seen_now$$, '3');
+    perform gn_test.eq('13 표에는 사람마다 한 행', $$select count(*)::text from public.seen_now where uid in (gn_test.uid('anon1'), gn_test.uid('anon2'), gn_test.uid('mem1'))$$, '3');
     -- 같은 지역 20초 안: 쓰기 생략(at 그대로) / 30초 지나면 갱신
     update public.seen_now set at = now() - interval '10 seconds' where uid = gn_test.uid('anon2');
     perform gn_test.as_user('anon2', true); perform public.seen_ping('r:11'); perform gn_test.back();
@@ -118,7 +120,7 @@ begin
     perform gn_test.as_user('anon1', true);
     perform gn_test.allowed('13 나가기(p_leave)', $$select public.seen_ping(null, true)$$);
     perform gn_test.back();
-    perform gn_test.eq('13 나가면 내 행만 지워짐', $$select (count(*) filter (where uid = gn_test.uid('anon1')))::text || '/' || count(*)::text from public.seen_now$$, '0/2');
+    perform gn_test.eq('13 나가면 내 행만 지워짐', $$select (count(*) filter (where uid = gn_test.uid('anon1')))::text || '/' || count(*)::text from public.seen_now where uid in (gn_test.uid('anon1'), gn_test.uid('anon2'), gn_test.uid('mem1'))$$, '0/2');
     -- 정리: 1시간 넘은 행만 지움(07 daily_cleanup 이 seen 키를 돌려줌)
     update public.seen_now set at = now() - interval '2 hours' where uid = gn_test.uid('anon2');
     perform gn_test.as_user('adm1', false);

@@ -66,6 +66,11 @@ begin
   -- limits 를 box 키 없이 덮어 기본값(hold_s 3600·per1d 6) 대체 경로도 함께 시험한다. 신고 시간당 한도는 기본 10(이 시험은 최대 3건).
   update public.app_config set value = '{"post":{"gap_s":0,"per10m":1000,"per1h":1000,"dup_h":0},"comment":{"gap_s":0,"per10m":1000,"per1h":1000,"dup_h":0},"name":{"gap_s":0,"per10m":1000,"per1h":1000},"nick":{"per1h":1000}}' where key = 'limits';
   delete from public.filter_words;
+  -- 실제 자료가 있는 DB(라이브 포함)에서도 같은 결과가 나게 시험이 세는 자료를 비운다. 이 블록은 끝의 gn_undo 로 모두 되돌린다.
+  if to_regclass('public.box_state') is not null then
+    delete from public.box_state;                        -- 실제 상자가 놓기·목록·mod_list 시험에 섞이지 않게
+    delete from public.reports where kind = 'box';
+  end if;
   insert into public.filter_words (word) values ('테스트금칙');
   -- 시험 도우미(소유자 권한): 상자 id·유지 시간·기록 수
   create function gn_test.bid(p_code text) returns uuid language sql security definer set search_path = '' as $$ select id from public.box_state where code = p_code $$;

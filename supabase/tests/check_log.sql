@@ -88,6 +88,7 @@ begin
       end loop;
     end $$;
     perform gn_test.dropold();
+    perform gn_test.clr();   -- 실제 기록이 분당·하루 상한과 건수 시험에 섞이지 않게(끝에 모두 되돌림)
 
     -- 마스킹: 서버가 규칙 순서대로 [x] 로 바꾼다
     perform gn_test.as_user('anon1', true);

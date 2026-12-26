@@ -66,13 +66,20 @@ begin
 
   -- ===== [08] 실시간 홍보 잠금 (08_realtime.sql 이 있을 때만: 없으면 이 절은 건너뜀) =====
   if to_regprocedure('public.promo_claim(text,text)') is not null then
+    -- 실제 자료가 있는 DB(라이브 포함)에서도 같은 결과가 나게 시험이 세는 자료를 비운다. 이 블록은 끝의 gn_undo 로 모두 되돌린다.
+    delete from public.promo_log;   -- 실제 홍보 기록(건수·사이트 상한)
     perform gn_test.as_user('adm1', false);
     perform gn_test.allowed('08 어드민 promo_clear 허용', 'select public.promo_clear()');
     perform gn_test.back();
     perform gn_test.as_user('anon1', true);
-    perform gn_test.eq('08 첫 홍보(익명) ok', $$select public.promo_claim('11', '냥이')->>'ok'$$, 'true');
+    -- 코드 gnchk08 은 앱이 쓰지 않는 값이라 아래에서 이 시험의 메시지만 골라 셀 수 있다
+    perform set_config('gn.promo', public.promo_claim('gnchk08', '냥이')::text, true);
+    perform gn_test.eq('08 첫 홍보(익명) ok', $$select current_setting('gn.promo')::jsonb->>'ok'$$, 'true');
     perform gn_test.back();
-    perform gn_test.eq('08 메시지 내보냄(realtime.send 동작)', $$select (select count(*) from public.promo_log where ok)::text || '/' || (select until > now() from public.promo_state where id = 1)::text$$, '1/true');
+    perform gn_test.eq('08 홍보 성공 기록 1건·잠금 걸림', $$select (select count(*) from public.promo_log where ok)::text || '/' || (select until > now() from public.promo_state where id = 1)::text$$, '1/true');
+    perform gn_test.eq('08 realtime.send 호출 예외 없음(sent)', $$select current_setting('gn.promo')::jsonb->>'sent'$$, 'true');
+    -- realtime.send 는 안에서 오류를 경고로 삼킬 수 있어 sent 만으로는 모른다: 실제로 행이 들어갔는지 본다
+    perform gn_test.eq('08 메시지 내보냄(realtime.messages 에 1행, 0이면 realtime.send·파티션 확인)', $$select count(*)::text from realtime.messages where topic = 'gn:site' and event = 'promo' and private and payload->>'code' = 'gnchk08'$$, '1');
     perform gn_test.as_user('anon2', true);
     perform gn_test.eq('08 다른 uid 10초 안 busy', $$select public.promo_claim('11', '다른냥')->>'code'$$, 'busy');
     perform gn_test.eq('08 이름 21자 bad_text', $$select public.promo_claim('11', repeat('가', 21))->>'code'$$, 'bad_text');

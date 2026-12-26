@@ -89,7 +89,7 @@ begin
   perform gn_test.eq('02 남의 교감 기록은 보이지 않음', 'select count(*)::text from public.bonds', '0');
   perform gn_test.back();
   perform gn_test.as_user('adm1', false);
-  perform gn_test.eq('02 어드민은 회원 행을 봄', 'select count(*)::text from public.members', '1');
+  perform gn_test.eq('02 어드민은 회원 행을 봄', $$select count(*)::text from public.members where uid = gn_test.uid('mem1')$$, '1');
   perform gn_test.back();
 
 
