@@ -2,6 +2,7 @@
 // 에이전트(CatAgent) 객체만 만진다(three 없음). 단계 PS 는 도약 호·점유·쿨다운을 다룬다 (4A 규칙은 prop_actions.js 머리말).
 import { STEP } from './behavior.js';
 import { detourVia } from './detour.js';
+import { giftMark } from './gift_yield.js';
 import { CRATE, PROP_COOLDOWN, PROP_KINDS, TOWER_KEYS, propClaim, propOccupant, propRelease, propSlots, slotWorld } from './props.js';
 import { clamp, lerp } from './util.js';
 
@@ -128,6 +129,7 @@ export const PS = {
 export function approach(a, S, speed = 1.1) {
   if (a.world.blocked(S.ax, S.az, 0.2)) { pmOf(a).cool[S.key] = a.time + PROP_COOLDOWN; return null; }
   const k = 0.26 * (0.65 + 0.35 * a.scale) * speed, tmo = (p, q) => Math.hypot(q.x - p.x, q.z - p.z) / k * 2 + 3; // 제한 시간(4A-1)
+  giftMark(a, S); // 선물 상자 접근점: 거기서의 접촉은 의도한 것 (M26-30)
   const wps = detourVia(a, { x: S.ax, z: S.az }); // 소품 모서리 우회 (M24-2b)
   const pts = [a, ...wps, { x: S.ax, z: S.az }];
   return [...pts.slice(1).map((p, i) => STEP.walk(p.x, p.z, speed, { timeout: tmo(pts[i], p) })), PS.check(S)];

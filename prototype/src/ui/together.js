@@ -71,7 +71,8 @@ export const Promo = {
   receive(d) {
     const app = Live.app;
     const u = d && typeof d.code === 'string' ? REGIONS.unitOf(d.code) : null;
-    if (!app || !u || d.code === app.dong.c) return;
+    if (!app || !u) return;
+    if (d.code === app.dong.c) return console.info('[promo] 지금 보는 지역의 홍보라 배너는 띄우지 않아요');
     this.show({ ...d, where: u.n }); // 지역 이름은 보낸 값이 아니라 내 지도에서 찾는다(위조 불가)
   },
   show(d) {

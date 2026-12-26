@@ -4,6 +4,7 @@
 import { packCapture } from './capture_pack.js';
 
 export const POLL_MS = 60000;
+export const WAKE_MS = 5000; // 창을 다시 볼 때 바로 읽되, 마지막 읽기가 이보다 최근이면 건너뛴다
 const KNOWN = ['feature_off', 'need_member', 'need_admin', 'filter_word', 'filter_url', 'filter_contact', 'filter_chars', 'rate_limit', 'dup', 'name_limit', 'bad_vote', 'not_found', 'bad_kind'];
 const coded = (code, msg) => Object.assign(new Error(msg || code), { code, gn: true }); // gn: 우리가 만든 오류(서버 오류와 구분)
 
@@ -22,6 +23,9 @@ export function toError(e) {
 export function createDb(client, opts = {}) {
   const pollMs = opts.pollMs == null ? POLL_MS : opts.pollMs;
   const pack = opts.pack || packCapture;
+  const win = 'win' in opts ? opts.win : (typeof window !== 'undefined' ? window : null); // win·doc·now: 시험용
+  const page = 'doc' in opts ? opts.doc : (typeof document !== 'undefined' ? document : null);
+  const now = opts.now || (() => Date.now());
   const watchers = new Set();
   const ok = (r) => { if (r && r.error) throw toError(r.error); return r ? r.data : null; };
   const session = async () => { try { const g = await client.auth.getSession(); return (g && g.data && g.data.session && g.data.session.user && g.data.session.user.id) || null; } catch (e) { return null; } };
@@ -30,14 +34,17 @@ export function createDb(client, opts = {}) {
   const refresh = (kind) => Promise.all([...watchers].filter((w) => w.kind === kind).map((w) => w.run()));
   const ms = (t) => { const v = Date.parse(t); return Number.isFinite(v) ? v : 0; };
 
-  // 처음 한 번 읽고 pollMs 마다 다시 읽는다. 숨은 탭은 건너뛴다. 돌려주는 함수를 부르면 그만둔다
+  // 처음 한 번 읽고 pollMs 마다 다시 읽는다. 숨은 탭은 건너뛴다. 창·탭으로 돌아오면 바로 읽는다(M26-31). 돌려주는 함수를 부르면 그만둔다
   function listen(kind, read, f, errf) {
-    let live = true, seq = 0; // seq: 읽기 순번. 더 늦게 시작한 읽기가 있으면 먼저 시작한 읽기의 늦은 응답은 버린다 (M26-23)
-    const run = async () => { const my = ++seq; try { const docs = await read(); if (live && my === seq) f({ docs }); } catch (e) { if (live && my === seq && errf) errf(toError(e)); } };
+    let live = true, seq = 0, readAt = 0; // seq: 읽기 순번. 더 늦게 시작한 읽기가 있으면 먼저 시작한 읽기의 늦은 응답은 버린다 (M26-23)
+    const run = async () => { const my = ++seq; readAt = now(); try { const docs = await read(); if (live && my === seq) f({ docs }); } catch (e) { if (live && my === seq && errf) errf(toError(e)); } };
     const w = { kind, run }; watchers.add(w);
     run();
-    const timer = setInterval(() => { if (typeof document !== 'undefined' && document.hidden) return; run(); }, pollMs);
-    return () => { live = false; clearInterval(timer); watchers.delete(w); };
+    const timer = setInterval(() => { if (page && page.hidden) return; run(); }, pollMs);
+    const wake = () => { if ((page && page.hidden) || now() - readAt < WAKE_MS) return; run(); };
+    const hooks = [[win, 'focus'], [page, 'visibilitychange']].filter(([t]) => t && t.addEventListener); // 나란히 둔 두 창은 focus 만 온다
+    for (const [t, n] of hooks) t.addEventListener(n, wake);
+    return () => { live = false; clearInterval(timer); watchers.delete(w); for (const [t, n] of hooks) t.removeEventListener(n, wake); };
   }
   const mkDoc = (id, data) => ({ id, data: () => data });
 

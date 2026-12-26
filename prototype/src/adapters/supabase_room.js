@@ -16,12 +16,14 @@ export const channelRetryMs = (fails, rand = Math.random) => {
 // 소켓 재연결 간격(supabase-js realtime.reconnectAfterMs): 서버가 되살아날 때 한꺼번에 몰리지 않게 ±50% 무작위
 export const socketReconnectMs = (n, rand = Math.random) => Math.round(([1000, 2000, 5000, 10000][n - 1] || 30000) * (0.5 + rand()));
 
-// opts(시험용): { doc, hideMs, id, setTimer, clearTimer, now, rand }
+// opts(시험용): { doc, hideMs, id, setTimer, clearTimer, now, rand, log }
 export function createRoom(client, opts = {}) {
   const doc = 'doc' in opts ? opts.doc : (typeof document !== 'undefined' ? document : null);
   const hideMs = opts.hideMs == null ? 60000 : opts.hideMs;
   const setT = opts.setTimer || ((f, ms) => { const t = setTimeout(f, ms); if (t && t.unref) t.unref(); return t; }), // unref: Node 시험 프로세스가 타이머 때문에 안 끝나는 일 방지(브라우저는 숫자라 무관)
      clearT = opts.clearTimer || ((t) => clearTimeout(t));
+  const log = opts.log || console; // 콘솔에 채널 상태만 남긴다(M26-31). 토큰·uid 는 지운다
+  const clean = (s) => String(s).replace(/eyJ[\w.-]+|[0-9a-f]{8}-[0-9a-f-]{27}/gi, '*').slice(0, 120);
   const now = opts.now || (() => Date.now()), rand = opts.rand || Math.random;
   const id = opts.id || 'p' + Math.random().toString(36).slice(2, 9);
   const handlers = [], countFns = [], issueFns = [];
@@ -69,14 +71,14 @@ export function createRoom(client, opts = {}) {
     if (ch) return;
     const c = client.channel(TOPIC, { config: { private: true } });
     ch = c;
-    c.on('broadcast', { event: 'promo' }, (m) => { if (ch === c) for (const f of handlers) { try { f('promo', m && m.payload, null); } catch (e) {} } });
+    c.on('broadcast', { event: 'promo' }, (m) => { if (ch === c) log.info('[realtime] 홍보 도착'); if (ch === c) for (const f of handlers) { try { f('promo', m && m.payload, null); } catch (e) {} } });
     c.on('broadcast', { event: 'box' }, (m) => { // 나쁜 페이로드는 버린다(설계 3장)
       const p = validateBoxPayload(m && m.payload); if (!p || ch !== c) return;
       for (const f of handlers) { try { f('box', p, null); } catch (e) {} }
     });
     c.subscribe((status, err) => {
       if (ch !== c) return;
-      if (status === 'SUBSCRIBED') { const was = live; live = true; fails = 0; if (!was) notify(); return; }
+      if (status === 'SUBSCRIBED') { const was = live; live = true; fails = 0; if (!was) { log.info('[realtime] 홍보·상자 수신 채널 가입됨'); notify(); } return; }
       if (status === 'CLOSED' || status === 'CHANNEL_ERROR' || status === 'TIMED_OUT') down(c, status, err);
     });
   };
@@ -86,6 +88,7 @@ export function createRoom(client, opts = {}) {
     ch = null; const was = live; live = false; fails++;
     drop(c);
     const m = err && err.message ? String(err.message) : '';
+    log.warn('[realtime] 수신 채널 끊김: ' + status + (m ? ' - ' + clean(m) : '') + ' (자동 재시도 ' + fails + '회째)');
     issue('rt_channel ' + status, { ev: /limit|too many|rate|quota/i.test(m) ? 'rt_over_limit' : 'rt_channel', n: fails });
     if (was) notify();
     schedRetry();

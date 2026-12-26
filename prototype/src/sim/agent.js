@@ -8,6 +8,7 @@ import { worldNow } from '../state/world_time.js';
 import { PoseQueue, blendPose } from '../core/pose_plan.js';
 import { PARAM_KEYS, poseTarget } from '../render/poses.js';
 import { PS, hopTick, leaveSteps, noteAct, propFrameTick, resetSlot, slotReactSteps } from '../core/prop_actions.js';
+import { giftSteer, giftYieldTick } from '../core/gift_yield.js';
 
 export class CatAgent {
   constructor(cat, view, world, rng) {
@@ -215,6 +216,7 @@ export class CatAgent {
       this.ov = {};
       if (this.step.tick(this, dt)) this.step = null;
     }
+    giftYieldTick(this, dt); // 선물 상자와 겹치면 비킨다 (M26-30)
     // 이동
     let speedNow = 0;
     if (this.hop) hopTick(this, dt);
@@ -226,8 +228,8 @@ export class CatAgent {
       if (k >= 1) { this.jump = null; this.v.root.position.y = this.y; this.setPose('crouch', { pupil: 0.8 }); }
     } else if (this.move && !this.arrived) {
       const M = this.move;
-      const dx = M.x - this.x, dz = M.z - this.z, dist = Math.hypot(dx, dz);
-      if (dist < 0.05) { this.arrived = true; }
+      const to = giftSteer(this, M), dx = to.x - this.x, dz = to.z - this.z, dist = Math.hypot(dx, dz); // to: 선물 상자를 돌아가는 다음 점 (M26-30)
+      if (Math.hypot(M.x - this.x, M.z - this.z) < 0.05) { this.arrived = true; }
       else {
         if (!M.crab && !M.back) this.yawTarget = Math.atan2(dx, dz);
         const err = Math.abs(angDiff(this.yaw, this.yawTarget));

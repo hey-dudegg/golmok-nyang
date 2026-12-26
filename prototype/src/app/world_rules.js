@@ -1,14 +1,15 @@
 // app/world_rules.js: 세계 규칙(막힘·밀어내기·내 위치)과 화면 입력(끌기·누르기·고양이 고르기). App 의 부분으로 main.js 가 붙인다 (M26-18)
 import * as THREE from 'three';
 import { BOUNDS } from '../core/behavior.js';
-import { rectHit, rectPush } from '../core/props.js';
+import { CLEAR, HOME_R } from '../core/gift_yield.js';
+import { GIFT, rectHit, rectPush } from '../core/props.js';
 import { clamp } from '../core/util.js';
 import { $ } from '../ui/dom.js';
 
 export class AppWorld {
   blocked(x, z, r) {
     if (x < BOUNDS.x0 || x > BOUNDS.x1 || z < BOUNDS.z0 || z > BOUNDS.z1) return true;
-    for (const o of this.s.obstacles) { if (o.wall) { if (z < o.z + 0.3 + r) return true; } else if (o.hx !== undefined) { if (rectHit(o, x, z, r * 0.5)) return true; } else if (Math.hypot(x - o.x, z - o.z) < o.r + r * 0.5) return true; }
+    for (const o of this.s.obstacles) { if (o.wall) { if (z < o.z + 0.3 + r) return true; } else if (o.hx !== undefined) { if (rectHit(o, x, z, o.id === GIFT.id && r >= HOME_R ? CLEAR : r * 0.5)) return true; } else if (Math.hypot(x - o.x, z - o.z) < o.r + r * 0.5) return true; }
     return false;
   }
   resolve(a, x, z) {

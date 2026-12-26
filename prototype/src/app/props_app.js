@@ -3,7 +3,8 @@
 import * as THREE from 'three';
 import { HOP, PS, registerPropActions, resetSlot } from '../core/prop_actions.js';
 import { ACTIONS } from '../core/behavior.js';
-import { GIFT, PROPS, giftWorld, slotWorld, PROP_KINDS, propClaim, propOccupant, propSlots } from '../core/props.js';
+import { giftClearFor } from '../core/gift_yield.js';
+import { CRATE, GIFT, PROPS, giftWorld, slotWorld, PROP_KINDS, propClaim, propOccupant, propSlots } from '../core/props.js';
 import { isTestHost } from '../core/test_host.js';
 import { Clock } from '../state/clock.js';
 import { registerPropPoses } from '../render/poses_prop.js';
@@ -65,13 +66,14 @@ export class AppProps {
     if (cur) { this.propsRemove(cur.id); Clock.cache.clear(); }
     this.giftTry(0);
   }
-  // 놓기: 지난 상자가 다 지워질 때까지, 그 자리에 고양이가 서 있으면 (최대 4초) 기다렸다가 놓는다 (밀려나 순간이동하지 않게)
+  // 놓기: 지난 상자가 다 지워질 때까지, 그 자리에 고양이가 걸쳐 있으면 비키게 하고 (최대 4초) 기다렸다가 놓는다 (밀려나 순간이동하지 않게)
   giftTry(waited) {
     clearTimeout(this._giftT); this._giftT = null;
     const box = Box.get(); if (!box || !this.s || !this.dong) return;
     if (PROPS.layout.some((q) => q.id === GIFT.id)) { this._giftT = setTimeout(() => this.giftTry(waited), 250); return; } // 지우는 중이면 끝나길 기다림
     const gw = giftWorld(box, this.dong.c, this.s.obstacles, PROPS.layout); if (!gw) return;
-    if (waited < 4000 && this.agents.some((a) => !a.hidden && Math.hypot(a.x - gw.x, a.z - gw.z) < 0.5)) { this._giftT = setTimeout(() => this.giftTry(waited + 250), 250); return; }
+    if (waited < 4000 && giftClearFor(this.agents, { x: gw.x, z: gw.z, hx: CRATE.l / 2, hz: CRATE.w / 2, rot: 0 })) { // 걸친 고양이는 걸어서 비킨다 (M26-30)
+      this._giftT = setTimeout(() => this.giftTry(waited + 250), 250); return; }
     addGift(this.s, this.s.env, gw, stdMat, true); Clock.cache.clear();
   }
   // 지점 표시: 접근점 파랑 / 지점 초록 / 점유 빨강 (어드민, 7장)
