@@ -3,6 +3,7 @@
 # - main 푸시 -> 환경 production(Required reviewers 승인): 01~09 적용, check 없음
 # - 수동 실행(workflow_dispatch): 대상 선택, 운영 check는 run_check로만
 # 접속 문자열은 환경 Secret SUPABASE_DB_URL(Session pooler)로만 받는다. 파일에는 값을 쓰지 않는다.
+# 접속 전에 scripts/ci/check-db-target.sh 가 환경과 접속 대상 프로젝트가 같은지 확인한다(다르면 중단).
 # pull_request 계열 트리거는 쓰지 않는다(fork에서 Secret 노출 방지).
 name: sql-apply
 
@@ -40,6 +41,12 @@ jobs:
       DO_CHECK: ${{ (github.event_name == 'workflow_dispatch' && inputs.run_check) || (github.event_name == 'push' && github.ref_name == 'test') }}
     steps:
       - uses: actions/checkout@v4
+
+      # DB에 접속하는 단계보다 앞에 둔다. 실패하면 뒤 단계는 돌지 않는다(뒤 단계에 always()·failure() 조건을 붙이지 않는다).
+      - name: DB 대상 확인 (접속 문자열의 프로젝트가 환경과 맞는지)
+        env:
+          SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
+        run: bash scripts/ci/check-db-target.sh
 
       - name: SQL 적용 (01~09, 파일별 단일 트랜잭션)
         env:
